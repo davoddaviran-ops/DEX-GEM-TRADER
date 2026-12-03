@@ -58,8 +58,7 @@ class DexScreenerService {
 
                 if (code == HttpURLConnection.HTTP_OK) {
                     val body = connection.inputStream
-                        .bufferedReader()
-                        .use { it.readText() }
+                        .use { it.readUtf8Limited() }
 
                     return JSONArray(body)
                 }
