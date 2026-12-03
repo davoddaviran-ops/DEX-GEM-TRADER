@@ -33,22 +33,23 @@ class DexMomentumScorer {
     )
 
     private fun isFreshPool(createdAt: String): Boolean {
-        val patterns = listOf(
+        val match = Regex(
+            """^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d+))?Z$"""
+        ).matchEntire(createdAt) ?: return false
+        val fraction = match.groupValues[2].padEnd(3, '0').take(3)
+        val normalized = match.groupValues[1] + "." + fraction + "Z"
+        val formatter = SimpleDateFormat(
             "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'"
-        )
+            Locale.US
+        ).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val position = ParsePosition(0)
+        val parsed = formatter.parse(normalized, position) ?: return false
+        if (position.index != normalized.length) return false
 
-        val createdAtMillis = patterns.firstNotNullOfOrNull { pattern ->
-            val formatter = SimpleDateFormat(pattern, Locale.US).apply {
-                isLenient = false
-                timeZone = TimeZone.getTimeZone("UTC")
-            }
-            val position = ParsePosition(0)
-            val parsed = formatter.parse(createdAt, position)
-            parsed?.time?.takeIf { position.index == createdAt.length }
-        } ?: return false
-
-        val ageMillis = System.currentTimeMillis() - createdAtMillis
+        val ageMillis = System.currentTimeMillis() - parsed.time
         return ageMillis >= -MAX_FUTURE_SKEW_SECONDS * 1000L &&
             ageMillis <= MAX_POOL_AGE_SECONDS * 1000L
     }
