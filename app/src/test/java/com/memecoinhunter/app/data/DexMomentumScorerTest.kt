@@ -1,0 +1,122 @@
+package com.memecoinhunter.app.data
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class DexMomentumScorerTest {
+
+    private fun pool(
+        address: String,
+        volume: Double? = 10_000.0,
+        traders: Int? = 20,
+        liquidity: Double? = 20_000.0,
+        change: Double? = 5.0,
+        buyers: Int? = 20,
+        sellers: Int? = 10
+    ) = DexPool(
+        address = address,
+        tokenAddress = "token_$address",
+        name = address,
+        symbol = address,
+        network = "solana",
+        dex = "test",
+        priceUsd = null,
+        liquidityUsd = liquidity,
+        volume1hUsd = volume,
+        buyers1h = buyers,
+        sellers1h = sellers,
+        uniqueTraders1h = traders,
+        priceChange1h = change,
+        createdAt = ""
+    )
+
+    @Test
+    fun higherVolumeRanksAboveLowerVolume() {
+        val low = pool("LOW", volume = 2_000.0)
+        val high = pool("HIGH", volume = 20_000.0)
+
+        val result = DexMomentumScorer().scoreAll(listOf(low, high))
+
+        assertEquals("HIGH", result.first().pool.symbol)
+        assertTrue(result.first().score!! > result.last().score!!)
+    }
+
+    @Test
+    fun missingMetricsDoNotCreateScore() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("EMPTY", volume = null, traders = null,
+                liquidity = null, change = null, buyers = null, sellers = null))
+        )
+
+        assertNull(result.first().score)
+        assertEquals(0, result.first().completeness)
+    }
+
+    @Test
+    fun lowLiquidityCannotReceiveScore() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("LOW_LIQUIDITY", liquidity = 500.0))
+        )
+
+        assertNull(result.first().score)
+    }
+
+    @Test
+    fun lowVolumeCannotReceiveScore() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("LOW_VOLUME", volume = 100.0))
+        )
+
+        assertNull(result.first().score)
+    }
+
+    @Test
+    fun negativeMomentumScoresBelowPositiveMomentum() {
+        val negative = pool("NEGATIVE", change = -20.0)
+        val positive = pool("POSITIVE", change = 10.0)
+
+        val result = DexMomentumScorer().scoreAll(
+            listOf(negative, positive)
+        )
+
+        val negativeScore = result.first { it.pool.symbol == "NEGATIVE" }
+        val positiveScore = result.first { it.pool.symbol == "POSITIVE" }
+
+        assertTrue(positiveScore.score!! > negativeScore.score!!)
+    }
+
+    @Test
+    fun securityRemainsBlocked() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("ACTIVE"))
+        )
+
+        assertEquals(
+            "NOT VERIFIED — BLOCK BUY",
+            result.first().securityStatus
+        )
+    }
+
+    @Test
+    fun largeBuyerAndSellerCountsDoNotOverflow() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(
+                pool(
+                    "LARGE",
+                    buyers = Int.MAX_VALUE,
+                    sellers = Int.MAX_VALUE
+                )
+            )
+        )
+
+        assertEquals(
+            50,
+            result.first().componentScores["buy_pressure"]
+        )
+    }
+
+    @Test
+    fun emptyPoolListReturnsEmptyResult() {
+        assertTrue(DexMomentumScorer().scoreAll(emptyList()).isEmpty())
+    }
+}

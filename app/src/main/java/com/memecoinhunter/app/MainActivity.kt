@@ -1,0 +1,732 @@
+package com.memecoinhunter.app
+
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.card.MaterialCardView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.memecoinhunter.app.databinding.ActivityMainBinding
+import com.memecoinhunter.app.data.DexMarketService
+import com.memecoinhunter.app.data.DexPoolParser
+import com.memecoinhunter.app.data.DexMomentumScorer
+import com.memecoinhunter.app.data.DexPool
+import com.memecoinhunter.app.data.ScoredPool
+import com.memecoinhunter.app.data.GoPlusSecurityService
+import com.memecoinhunter.app.data.TokenSecurityAssessment
+import org.json.JSONObject
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+
+    private var _binding: ActivityMainBinding? = null
+    private val binding: ActivityMainBinding
+        get() = checkNotNull(_binding)
+
+    private val executor = Executors.newFixedThreadPool(3)
+    private val goPlusSecurityService = GoPlusSecurityService()
+    private val securityStatusViews = mutableMapOf<String, MutableList<TextView>>()
+    private val dataLoading = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val marketLoading = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val marketGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var statusView: TextView? = null
+    private var poolView: TextView? = null
+    private var approvedView: TextView? = null
+    private var signalsView: TextView? = null
+    private var refreshView: TextView? = null
+    private var detailsView: TextView? = null
+    private var scannerView: TextView? = null
+    private var poolListContainer: LinearLayout? = null
+
+    private var marketListContainer: LinearLayout? = null
+    private var marketStatusView: TextView? = null
+    private var marketMetaView: TextView? = null
+    private var marketRefreshView: TextView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        _binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        poolListContainer = findViewById(R.id.pool_list_container)
+        marketListContainer = findViewById(R.id.market_list_container)
+        marketStatusView = findViewById(R.id.market_status)
+        marketMetaView = findViewById(R.id.market_meta)
+        marketRefreshView = findViewById(R.id.market_refresh_button)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        statusView = findText(binding.root, "موتور تحلیل هنوز متصل نیست")
+        poolView = findStatValue(binding.root, "بررسی‌شده")
+        approvedView = findStatValue(binding.root, "تأییدشده")
+        signalsView = findStatValue(binding.root, "سیگنال‌ها")
+        refreshView = findViewById(R.id.home_refresh_button)
+        detailsView = findText(binding.root, "هنوز سیگنالی ثبت نشده است")
+        scannerView = findText(
+            binding.root,
+            "هنوز اسکن زنده به اپلیکیشن متصل نشده است. پس از اتصال موتور تحلیل، نتایج واقعی اینجا نمایش داده می‌شوند."
+        )
+
+
+        marketRefreshView?.setOnClickListener {
+            refreshMarketOnly()
+        }
+
+        fetchData()
+    }
+
+    private fun findText(root: View, value: String): TextView? {
+        if (root is TextView && root.text.toString() == value) {
+            return root
+        }
+
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                findText(root.getChildAt(i), value)?.let {
+                    return it
+                }
+            }
+        }
+        return null
+    }
+
+    private fun findStatValue(root: View, label: String): TextView? {
+        val labelView = findText(root, label) ?: return null
+        val parent = labelView.parent as? ViewGroup ?: return null
+
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            if (child is TextView && child !== labelView) {
+                return child
+            }
+        }
+        return null
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun formatUsd(value: Double): String {
+        return String.format(Locale.US, "$%,.2f", value)
+    }
+
+    private fun showPoolMessage(message: String) {
+        val container = poolListContainer ?: return
+        container.removeAllViews()
+
+        val view = TextView(this).apply {
+            text = message
+            setTextColor(Color.rgb(112, 124, 134))
+            textSize = 13f
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+        }
+
+        container.addView(
+            view,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    private fun addPoolCard(pool: JSONObject) {
+        val container = poolListContainer ?: return
+
+        val name = pool.optString("name", "Unknown")
+        val reserve = pool.optDouble("reserve_usd", 0.0)
+        val created = pool.optString("created_at")
+            .takeIf { it.isNotBlank() && it != "null" }
+            ?: pool.optString("first_seen", "نامشخص")
+
+        val card = MaterialCardView(this).apply {
+            radius = dp(8).toFloat()
+            cardElevation = dp(1).toFloat()
+            setCardBackgroundColor(Color.WHITE)
+            strokeWidth = dp(1)
+            setStrokeColor(Color.rgb(232, 237, 240))
+            useCompatPadding = true
+            setContentPadding(dp(16), dp(15), dp(16), dp(15))
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+
+        val title = TextView(this).apply {
+            text = name
+            setTextColor(Color.rgb(32, 43, 52))
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        val liquidity = TextView(this).apply {
+            text = "نقدینگی: ${formatUsd(reserve)}"
+            setTextColor(Color.rgb(21, 155, 120))
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(10), 0, dp(7))
+        }
+
+        val date = TextView(this).apply {
+            text = "زمان ایجاد: $created"
+            setTextColor(Color.rgb(132, 145, 154))
+            textSize = 12f
+        }
+
+        content.addView(title)
+        content.addView(liquidity)
+        content.addView(date)
+
+        card.addView(
+            content,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = dp(12)
+
+        container.addView(card, params)
+    }
+    private fun renderPools(data: JSONObject) {
+        val container = poolListContainer ?: return
+        container.removeAllViews()
+
+        val pools: JSONArray = data.optJSONArray("pools") ?: JSONArray()
+        poolView?.text = pools.length().toString()
+
+        if (pools.length() == 0) {
+            showPoolMessage("هیچ استخری در فهرست ذخیره‌شده وجود ندارد.")
+            return
+        }
+
+        for (i in 0 until pools.length()) {
+            val pool = pools.optJSONObject(i) ?: continue
+            addPoolCard(pool)
+        }
+
+        scannerView?.text =
+            "فهرست استخرهای ذخیره‌شده دریافت شد. این موارد داده‌های قبلی دیتابیس هستند و اسکن زنده محسوب نمی‌شوند."
+    }
+
+    private fun addMarketCard(pool: JSONObject) {
+        val container = marketListContainer ?: return
+
+        val name = pool.optString("name", "Unknown")
+        val dex = pool.optString("dex_id", "unknown")
+        val mint = pool.optString("base_mint", "").trim()
+        val liquidity = pool.optDouble("liquidity_usd", 0.0)
+        val volume = pool.optDouble("volume_1h_usd", 0.0)
+        val buyers = pool.optInt("buyers_1h", 0)
+        val sellers = pool.optInt("sellers_1h", 0)
+        val score = pool.optInt("market_score", 0)
+        val age = pool.optDouble("age_hours", -1.0)
+
+        val card = MaterialCardView(this).apply {
+            radius = dp(8).toFloat()
+            cardElevation = dp(1).toFloat()
+            setCardBackgroundColor(Color.WHITE)
+            strokeWidth = dp(1)
+            setStrokeColor(Color.rgb(232, 237, 240))
+            useCompatPadding = true
+            setContentPadding(dp(16), dp(15), dp(16), dp(15))
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+
+        val title = TextView(this).apply {
+            text = name
+            setTextColor(Color.rgb(32, 43, 52))
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        val dexView = TextView(this).apply {
+            text = "صرافی: $dex"
+            setTextColor(Color.rgb(132, 145, 154))
+            textSize = 12f
+            setPadding(0, dp(6), 0, dp(10))
+        }
+
+        val mintView = TextView(this).apply {
+            text = if (mint.isNotEmpty()) {
+                "Mint: $mint\nبرای کپی آدرس، لمس کن"
+            } else {
+                "Mint: نامشخص"
+            }
+            setTextColor(Color.rgb(67, 137, 179))
+            textSize = 11f
+            setTextIsSelectable(false)
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(239, 247, 244))
+                cornerRadius = dp(10).toFloat()
+            }
+
+            if (mint.isNotEmpty()) {
+                setOnClickListener {
+                    val clipboard = getSystemService(
+                        android.content.Context.CLIPBOARD_SERVICE
+                    ) as android.content.ClipboardManager
+
+                    clipboard.setPrimaryClip(
+                        android.content.ClipData.newPlainText("Mint", mint)
+                    )
+
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "آدرس Mint کپی شد",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        val scoreView = TextView(this).apply {
+            text = "امتیاز بازار: $score / 100"
+            setTextColor(Color.rgb(21, 155, 120))
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(12), 0, dp(5))
+        }
+
+        val stats = TextView(this).apply {
+            text = "نقدینگی: ${formatUsd(liquidity)}\n" +
+                "حجم یک‌ساعته: ${formatUsd(volume)}\n" +
+                "خریداران: $buyers    |    فروشندگان: $sellers"
+            setTextColor(Color.rgb(76, 89, 99))
+            textSize = 13f
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setPadding(0, dp(7), 0, dp(9))
+        }
+
+        val ageView = TextView(this).apply {
+            text = if (age >= 0) {
+                String.format(Locale.US, "سن استخر: %.2f ساعت", age)
+            } else {
+                "سن استخر: نامشخص"
+            }
+            setTextColor(Color.rgb(132, 145, 154))
+            textSize = 12f
+        }
+
+        content.addView(title)
+        content.addView(dexView)
+        content.addView(mintView)
+        content.addView(scoreView)
+        content.addView(stats)
+        content.addView(ageView)
+
+        card.addView(content)
+
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = dp(12)
+
+        container.addView(card, params)
+    }
+    private fun addLiveMarketCard(scored: ScoredPool) {
+        val pool = scored.pool
+        val container = marketListContainer ?: return
+        val card = MaterialCardView(this)
+        card.setCardBackgroundColor(Color.rgb(17, 23, 34))
+        card.radius = dp(8).toFloat()
+
+        val content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+
+        val text = TextView(this)
+        text.setTextColor(Color.WHITE)
+        text.textSize = 13f
+        val scoreText = scored.score?.toString() ?: "NOT VERIFIED"
+        text.text = pool.name + "\n" + pool.network + " | " + pool.dex + "\n" +
+            "Token: " + pool.tokenAddress + "\n" +
+            "Price: " + (pool.priceUsd?.toString() ?: "NOT VERIFIED") + "\n" +
+            "Liquidity: " + (pool.liquidityUsd?.toString() ?: "NOT VERIFIED") + "\n" +
+            "Volume 1h: " + (pool.volume1hUsd?.toString() ?: "NOT VERIFIED") + "\n" +
+            "Market Momentum Score: " + scoreText + "/100\n" +
+            "Data completeness: " + scored.completeness + "%"
+        text.setPadding(dp(16), dp(16), dp(16), dp(8))
+        content.addView(text)
+
+        val securityView = TextView(this)
+        securityView.setTextColor(Color.rgb(255, 190, 90))
+        securityView.textSize = 12f
+        securityView.text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
+        securityView.setPadding(dp(16), dp(4), dp(16), dp(16))
+        content.addView(securityView)
+
+        securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
+            .add(securityView)
+
+        card.addView(content)
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.bottomMargin = dp(12)
+        container.addView(card, params)
+    }
+
+    private fun updateSecurityStatus(assessment: TokenSecurityAssessment) {
+        val details = mutableListOf<String>()
+        details.add("GoPlus: " + assessment.status)
+        details.add("Holder count: " + (assessment.holderCount?.toString() ?: "نامشخص"))
+        details.add("Top holder: " + (assessment.topHolderPercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"))
+        details.add("Top 10 holders: " + (assessment.topTenHolderPercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"))
+        if (assessment.reasons.isNotEmpty()) {
+            details.add("Risk / missing data:")
+            details.addAll(assessment.reasons)
+        }
+        details.add("BUY: BLOCKED — بررسی اولیه به معنی تأیید امنیت نیست")
+        if (assessment.diagnosticFields.isNotEmpty()) {
+            details.add("GoPlus fields:")
+            details.addAll(assessment.diagnosticFields)
+        }
+
+        val message = details.joinToString("\n")
+        securityStatusViews[assessment.tokenAddress]?.forEach { view ->
+            view.text = message
+        }
+    }
+
+    private fun renderMarket(data: JSONObject) {
+        val container = marketListContainer ?: return
+        container.removeAllViews()
+
+        val pools = data.optJSONArray("pools") ?: JSONArray()
+
+        if (pools.length() == 0) {
+            marketStatusView?.text = "داده‌ای برای نمایش دریافت نشد."
+            return
+        }
+
+        for (i in 0 until pools.length()) {
+            val pool = pools.optJSONObject(i) ?: continue
+            addMarketCard(pool)
+        }
+
+        val source = data.optString("source", "نامشخص")
+        val fetchedAt = data.optString("fetched_at", "نامشخص")
+        val invalid = data.optInt("invalid_count", 0)
+
+        marketStatusView?.text =
+            "دریافت موفق؛ ${pools.length()} استخر بازار"
+
+        marketMetaView?.text =
+            "منبع: $source\nزمان دریافت: $fetchedAt\nرکوردهای نامعتبر: $invalid\nامتیازها فقط معیار مقدماتی بازار هستند و سیگنال خرید یا تأیید امنیت نیستند."
+    }
+
+    private fun showMarketError() {
+        marketListContainer?.removeAllViews()
+        marketStatusView?.text =
+            "دریافت بازار ناموفق بود؛ اتصال سرور و اینترنت را بررسی کنید."
+        marketMetaView?.text =
+            "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
+    }
+
+    private fun requestJson(
+        path: String,
+        timeoutMs: Int = 5000
+    ): JSONObject {
+        var connection: HttpURLConnection? = null
+
+        try {
+            connection = URL(
+                "http://127.0.0.1:8765$path"
+            ).openConnection() as HttpURLConnection
+
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 5000
+            connection.readTimeout = timeoutMs
+            connection.setRequestProperty("Accept", "application/json")
+
+            if (connection.responseCode != 200) {
+                throw Exception("HTTP error")
+            }
+
+            val response = connection.inputStream
+                .bufferedReader()
+                .use { it.readText() }
+
+            val data = JSONObject(response)
+
+            if (!data.optBoolean("ok", false)) {
+                throw Exception("API error")
+            }
+
+            return data
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun postUi(action: () -> Unit) {
+        mainHandler.post {
+            if (_binding != null && !isFinishing && !isDestroyed) {
+                action()
+            }
+        }
+    }
+
+    private fun refreshMarketOnly() {
+        if (!marketLoading.compareAndSet(false, true)) return
+        val generation = marketGeneration.incrementAndGet()
+
+        marketRefreshView?.text = "در حال دریافت..."
+        marketStatusView?.text = "در حال دریافت اطلاعات از GeckoTerminal..."
+        marketMetaView?.text = ""
+
+        executor.execute {
+            var success = false
+            try {
+                val networks = listOf("solana")
+                val parser = DexPoolParser()
+                val allPools = mutableListOf<DexPool>()
+                var successfulNetworks = 0
+                val failedNetworks = mutableListOf<String>()
+
+                for (network in networks) {
+                    try {
+                        val endpoint = "https://api.geckoterminal.com/api/v2/networks/" +
+                            network + "/new_pools?include=base_token,quote_token,dex"
+                        val json = DexMarketService().getJson(endpoint)
+                        allPools.addAll(parser.parse(json))
+                        successfulNetworks++
+                    } catch (e: Exception) {
+                        failedNetworks.add(network + ": " + (e.message ?: e.javaClass.simpleName))
+                    }
+                }
+
+                val pools = allPools.distinctBy { it.network + ":" + it.address }
+                if (pools.isEmpty()) throw IllegalStateException("No network returned pools")
+
+                val scoredPools = DexMomentumScorer().scoreAll(pools)
+
+                postUi {
+                    if (generation != marketGeneration.get()) return@postUi
+                    securityStatusViews.clear()
+                    marketListContainer?.removeAllViews()
+                    scoredPools.forEach { addLiveMarketCard(it) }
+                    marketStatusView?.text =
+                        (if (failedNetworks.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
+                        pools.size + " استخر از " + successfulNetworks + " شبکه"
+                    marketMetaView?.text =
+                        "منبع: GeckoTerminal\nشبکه‌های پاسخ‌داده: " + successfulNetworks +
+                        " از 1\nشبکه‌های ناموفق: " +
+                        (if (failedNetworks.isEmpty()) "هیچ‌کدام" else failedNetworks.joinToString(" | ")) +
+                        "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
+                        "\nوضعیت خرید: NOT VERIFIED — BLOCK BUY"
+                    executor.execute {
+                        val topTokens = scoredPools
+                            .asSequence()
+                            .filter { it.score != null }
+                            .map { it.pool.tokenAddress }
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                            .take(5)
+                            .toList()
+
+                        for (tokenAddress in topTokens) {
+                            if (generation != marketGeneration.get()) break
+                            try {
+                                val assessment = goPlusSecurityService.fetchAssessment(tokenAddress)
+                                if (generation == marketGeneration.get()) {
+                                    postUi {
+                                        if (generation == marketGeneration.get()) {
+                                            updateSecurityStatus(assessment)
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                if (generation == marketGeneration.get()) {
+                                    val message = "GoPlus: بررسی ناموفق\n" +
+                                        (e.message ?: "خطای نامشخص") +
+                                        "\nNOT VERIFIED — BLOCK BUY"
+                                    postUi {
+                                        if (generation == marketGeneration.get()) {
+                                            securityStatusViews[tokenAddress]?.forEach { it.text = message }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                success = true
+            } catch (e: Exception) {
+                postUi {
+                    if (generation == marketGeneration.get()) showMarketError()
+                }
+            } finally {
+                marketLoading.set(false)
+                postUi {
+                    if (generation == marketGeneration.get()) {
+                        marketRefreshView?.text =
+                            if (success) "به‌روزرسانی بازار" else "تلاش دوباره"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun fetchData() {
+        if (!dataLoading.compareAndSet(false, true)) return
+
+        statusView?.text = "در حال اتصال به موتور..."
+        refreshView?.text = "در حال دریافت اطلاعات..."
+        showPoolMessage("در حال دریافت فهرست استخرها...")
+
+        val pending = java.util.concurrent.atomic.AtomicInteger(2)
+
+        fun finishBaseRequest() {
+            if (pending.decrementAndGet() == 0) {
+                dataLoading.set(false)
+                postUi {
+                    refreshView?.text = "به‌روزرسانی اطلاعات"
+                }
+            }
+        }
+
+        executor.execute {
+            try {
+                val data = requestJson("/status")
+                val pools = data.getInt("pool_count")
+                val reserve = data.getDouble("total_reserve_usd")
+                val lastSeen = data.optString("last_seen", "نامشخص")
+
+                postUi {
+                    statusView?.text = "● اتصال برقرار است؛ اطلاعات دریافت شد"
+                    poolView?.text = pools.toString()
+                    approvedView?.text = "۰"
+                    signalsView?.text = "۰"
+
+                    detailsView?.text =
+                        "مجموع نقدینگی ثبت‌شده: " +
+                        formatUsd(reserve) +
+                        "\nآخرین زمان ثبت اطلاعات: $lastSeen" +
+                        "\n\nاین اطلاعات ذخیره‌شده هستند؛ اسکن زنده و سیگنال تحلیلی هنوز فعال نیست."
+                }
+            } catch (e: Exception) {
+                postUi {
+                    statusView?.text =
+                        "اتصال برقرار نشد؛ سرور Termux را بررسی کنید"
+                    detailsView?.text =
+                        "سرور محلی در دسترس نیست. ابتدا آن را در Termux روشن کنید."
+                }
+            } finally {
+                finishBaseRequest()
+            }
+        }
+
+        executor.execute {
+            try {
+                val data = requestJson("/pools")
+                postUi {
+                    renderPools(data)
+                }
+            } catch (e: Exception) {
+                postUi {
+                    showPoolMessage(
+                        "دریافت فهرست استخرها ناموفق بود؛ برای تلاش دوباره به‌روزرسانی را بزنید."
+                    )
+                }
+            } finally {
+                finishBaseRequest()
+            }
+        }
+
+        refreshMarketOnly()
+    }
+
+    fun navigateToPage(view: View) {
+        val page = view.tag?.toString() ?: return
+
+        val selectedPage = when (page) {
+            "home" -> R.id.page_home
+            "market" -> R.id.page_market
+            "pools" -> R.id.page_pools
+            "signals" -> R.id.page_signals
+            else -> return
+        }
+
+        val pageIds = intArrayOf(
+            R.id.page_home, R.id.page_market,
+            R.id.page_pools, R.id.page_signals
+        )
+        for (id in pageIds) {
+            findViewById<View>(id)?.visibility =
+                if (id == selectedPage) View.VISIBLE else View.GONE
+        }
+
+        val names = arrayOf("home", "market", "pools", "signals")
+        val navIds = intArrayOf(
+            R.id.nav_home, R.id.nav_market,
+            R.id.nav_pools, R.id.nav_signals
+        )
+        val iconIds = intArrayOf(
+            R.id.nav_home_icon, R.id.nav_market_icon,
+            R.id.nav_pools_icon, R.id.nav_signals_icon
+        )
+        val labelIds = intArrayOf(
+            R.id.nav_home_label, R.id.nav_market_label,
+            R.id.nav_pools_label, R.id.nav_signals_label
+        )
+
+        if (page == "market") {
+            refreshMarketOnly()
+        }
+
+        for (i in names.indices) {
+            val active = names[i] == page
+            val color = if (active) Color.parseColor("#159B78")
+                else Color.parseColor("#929CA5")
+            findViewById<TextView>(iconIds[i])?.setTextColor(color)
+            findViewById<TextView>(labelIds[i])?.setTextColor(color)
+            findViewById<View>(navIds[i])?.background =
+                if (active) getDrawable(R.drawable.bg_nobitex_nav_active) else null
+        }
+    }
+
+    fun refreshData(view: View) {
+        fetchData()
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+        _binding = null
+    }
+}

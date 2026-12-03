@@ -1,0 +1,17 @@
+<resources>
+    <color name="colorPrimary">#D6AD55</color>
+    <color name="colorOnPrimary">#211807</color>
+    <color name="colorPrimaryContainer">#493718</color>
+    <color name="colorOnPrimaryContainer">#F5DEAA</color>
+    <color name="colorSecondary">#C5A96A</color>
+    <color name="colorOnSecondary">#211B0F</color>
+    <color name="colorSecondaryContainer">#40351F</color>
+    <color name="colorOnSecondaryContainer">#E9D9B5</color>
+    <color name="colorSurface">#080A0F</color>
+    <color name="colorOnSurface">#F5F2EA</color>
+    <color name="colorSurfaceVariant">#202735</color>
+    <color name="colorOnSurfaceVariant">#C3BEAF</color>
+    <color name="colorOutline">#62563D</color>
+    <color name="colorError">#FFB4AB</color>
+    <color name="colorOnError">#690005</color>
+</resources>

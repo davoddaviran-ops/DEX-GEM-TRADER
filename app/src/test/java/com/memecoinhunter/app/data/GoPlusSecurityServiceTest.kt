@@ -1,0 +1,171 @@
+package com.memecoinhunter.app.data
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class GoPlusSecurityServiceTest {
+
+    private val address = "TestMint"
+
+    private fun response(
+        state: String = "1",
+        hook: Boolean = false,
+        includeHolders: Boolean = true,
+        holderRowsCount: Int = 10
+    ): String {
+        val holderRows = if (includeHolders) {
+            (1..holderRowsCount).joinToString(",") {
+                """{"percent":"0.01"}"""
+            }
+        } else {
+            ""
+        }
+
+        val hookRows = if (hook) {
+            """[{"address":"ExampleHook","malicious_address":0}]"""
+        } else {
+            "[]"
+        }
+
+        return """
+        {
+          "code":1,
+          "result":{
+            "$address":{
+              "mintable":{"status":"0"},
+              "freezable":{"status":"0"},
+              "closable":{"status":"0"},
+              "non_transferable":"0",
+              "metadata_mutable":{"status":"0"},
+              "default_account_state":"$state",
+              "balance_mutable_authority":{"status":"0"},
+              "default_account_state_upgradable":{"status":"0"},
+              "transfer_fee":{},
+              "transfer_fee_upgradable":{"status":"0"},
+              "transfer_hook":$hookRows,
+              "transfer_hook_upgradable":{"status":"0"},
+              "holder_count":"1000",
+              "holders":[$holderRows],
+              "trusted_token":1
+            }
+          }
+        }
+        """.trimIndent()
+    }
+
+    @Test
+    fun convertsFractionToPercent() {
+        assertEquals(24.78, parseHolderPercent("0.2478")!!, 0.0001)
+    }
+
+    @Test
+    fun acceptsZeroAndOne() {
+        assertEquals(0.0, parseHolderPercent("0")!!, 0.0001)
+        assertEquals(100.0, parseHolderPercent("1")!!, 0.0001)
+    }
+
+    @Test
+    fun rejectsInvalidOrOutOfRangeValues() {
+        assertNull(parseHolderPercent(null))
+        assertNull(parseHolderPercent("invalid"))
+        assertNull(parseHolderPercent("-0.1"))
+        assertNull(parseHolderPercent("1.1"))
+    }
+
+    @Test
+    fun normalTokenRemainsBlockedAndReportsTopTen() {
+        val result = parseGoPlusAssessment(address, response())
+
+        assertTrue(result.buyBlocked)
+        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", result.status)
+        assertEquals(1.0, result.topHolderPercent!!, 0.0001)
+        assertEquals(10.0, result.topTenHolderPercent!!, 0.0001)
+    }
+
+    @Test
+    fun fewerThanTenHoldersDoesNotPassPartialCheck() {
+        val result = parseGoPlusAssessment(address, response(holderRowsCount = 9))
+
+        assertTrue(result.buyBlocked)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertNull(result.topTenHolderPercent)
+    }
+
+    @Test
+    fun diagnosticFieldsReportEmptyTransferFeeObject() {
+        val result = parseGoPlusAssessment(address, response())
+
+        assertTrue(result.diagnosticFields.contains("transfer_fee:object(empty)"))
+        assertTrue(result.diagnosticFields.contains("holders:array(10)"))
+    }
+
+    @Test
+    fun frozenAccountIsReportedAsCriticalRisk() {
+        val result = parseGoPlusAssessment(address, response(state = "2"))
+
+        assertTrue(result.buyBlocked)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Default token account state is frozen"))
+    }
+
+    @Test
+    fun transferHookIsReportedForInspection() {
+        val result = parseGoPlusAssessment(address, response(hook = true))
+
+        assertTrue(result.buyBlocked)
+        assertEquals(true, result.transferHookPresent)
+        assertTrue(result.reasons.any { it.contains("Transfer hook present") })
+    }
+
+    @Test
+    fun missingHolderDataDoesNotPassInitialCheck() {
+        val result = parseGoPlusAssessment(
+            address,
+            response(includeHolders = false)
+        )
+
+        assertTrue(result.buyBlocked)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertNull(result.topTenHolderPercent)
+        assertTrue(result.reasons.contains("Holder distribution unavailable"))
+    }
+
+    @Test
+    fun repeatedRequestUsesCache() {
+        var requestCount = 0
+        val service = GoPlusSecurityService { token ->
+            requestCount++
+            responseForCacheTest(token)
+        }
+
+        val first = service.fetchAssessment("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
+        val second = service.fetchAssessment("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
+
+        assertEquals(1, requestCount)
+        assertEquals(first.status, second.status)
+        assertTrue(first.buyBlocked)
+    }
+
+    private fun responseForCacheTest(token: String): String {
+        val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
+        return """
+        {
+          "code":1,
+          "result":{
+            "$token":{
+              "mintable":{"status":"0"},
+              "freezable":{"status":"0"},
+              "closable":{"status":"0"},
+              "non_transferable":"0",
+              "metadata_mutable":{"status":"0"},
+              "default_account_state":"1",
+              "balance_mutable_authority":{"status":"0"},
+              "transfer_fee":{},
+              "holder_count":"1000",
+              "holders":[$holders]
+            }
+          }
+        }
+        """.trimIndent()
+    }
+}

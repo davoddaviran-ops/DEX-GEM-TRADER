@@ -1,0 +1,263 @@
+package com.memecoinhunter.app.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class DexScreenerCandidate(
+    val tokenAddress: String,
+    val source: String
+)
+
+class DexScreenerService {
+
+    companion object {
+        private val SOLANA_ADDRESS =
+            Regex("^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+    }
+
+    private val baseUrl = "https://api.dexscreener.com"
+
+    private fun validAddress(value: String): Boolean {
+        return SOLANA_ADDRESS.matches(value)
+    }
+
+    private fun getArray(endpoint: String): JSONArray {
+        require(endpoint.startsWith("https://")) {
+            "Only HTTPS endpoints are allowed"
+        }
+
+        for (attempt in 0..2) {
+            val connection =
+                URL(endpoint).openConnection() as HttpURLConnection
+
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 15000
+                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty(
+                    "User-Agent",
+                    "DEX-GEM-TRADER/1.0"
+                )
+
+                val code = connection.responseCode
+
+                if (code == HttpURLConnection.HTTP_OK) {
+                    val body = connection.inputStream
+                        .bufferedReader()
+                        .use { it.readText() }
+
+                    return JSONArray(body)
+                }
+
+                if ((code == 429 || code >= 500) && attempt < 2) {
+                    val retryAfter =
+                        connection.getHeaderField("Retry-After")
+                            ?.toLongOrNull()
+
+                    val waitSeconds =
+                        retryAfter ?: (3L * (attempt + 1))
+
+                    Thread.sleep(
+                        waitSeconds.coerceIn(2L, 15L) * 1000L
+                    )
+                    continue
+                }
+
+                throw IllegalStateException("DEX Screener HTTP $code")
+
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        throw IllegalStateException("DEX Screener retries exhausted")
+    }
+
+    private fun getLatestCandidates(): List<DexScreenerCandidate> {
+        val result = mutableListOf<DexScreenerCandidate>()
+
+        val profiles = getArray(
+            "$baseUrl/token-profiles/latest/v1"
+        )
+
+        for (i in 0 until profiles.length()) {
+            val item = profiles.optJSONObject(i) ?: continue
+
+            if (item.optString("chainId") != "solana") continue
+
+            val address = item.optString("tokenAddress")
+
+            if (validAddress(address)) {
+                result.add(
+                    DexScreenerCandidate(address, "PROFILE")
+                )
+            }
+        }
+
+        val boosts = getArray(
+            "$baseUrl/token-boosts/latest/v1"
+        )
+
+        for (i in 0 until boosts.length()) {
+            val item = boosts.optJSONObject(i) ?: continue
+
+            if (item.optString("chainId") != "solana") continue
+
+            val address = item.optString("tokenAddress")
+
+            if (validAddress(address)) {
+                result.add(
+                    DexScreenerCandidate(address, "BOOST")
+                )
+            }
+        }
+
+        return result.distinctBy { it.tokenAddress }
+    }
+
+    private fun readNumber(
+        obj: JSONObject,
+        key: String,
+        allowNegative: Boolean = false
+    ): Double? {
+        if (!obj.has(key) || obj.isNull(key)) return null
+
+        val value = obj.optString(key).toDoubleOrNull()
+            ?: return null
+
+        if (!value.isFinite()) return null
+        if (!allowNegative && value < 0.0) return null
+
+        return value
+    }
+
+    private fun readInteger(
+        obj: JSONObject,
+        key: String
+    ): Int? {
+        if (!obj.has(key) || obj.isNull(key)) return null
+
+        return obj.optString(key)
+            .toIntOrNull()
+            ?.takeIf { it >= 0 }
+    }
+
+    fun fetchSolanaPools(
+        maxTokens: Int = 30
+    ): List<DexPool> {
+
+        require(maxTokens in 1..30) {
+            "maxTokens must be between 1 and 30"
+        }
+
+        val candidates = getLatestCandidates()
+            .take(maxTokens)
+
+        if (candidates.isEmpty()) return emptyList()
+
+        val result = mutableListOf<DexPool>()
+
+        for (batch in candidates.chunked(30)) {
+
+            val addresses = batch.map { it.tokenAddress }
+            val addressSet = addresses.toSet()
+
+            val endpoint =
+                "$baseUrl/tokens/v1/solana/" +
+                    addresses.joinToString(",")
+
+            val pairs = getArray(endpoint)
+
+            for (i in 0 until pairs.length()) {
+                val pair = pairs.optJSONObject(i) ?: continue
+
+                if (pair.optString("chainId") != "solana") {
+                    continue
+                }
+
+                val pairAddress = pair.optString("pairAddress")
+                if (!validAddress(pairAddress)) continue
+
+                val base = pair.optJSONObject("baseToken")
+                    ?: continue
+
+                val tokenAddress = base.optString("address")
+
+                // Keep base-token attribution to avoid incorrect quote metrics.
+                if (tokenAddress !in addressSet) continue
+                if (!validAddress(tokenAddress)) continue
+
+                val name = base.optString("name").trim()
+                val symbol = base.optString("symbol").trim()
+
+                if (
+                    name.isBlank() ||
+                    symbol.isBlank() ||
+                    name == "." ||
+                    symbol == "."
+                ) continue
+
+                val liquidity = pair.optJSONObject("liquidity")
+                    ?: JSONObject()
+
+                val volume = pair.optJSONObject("volume")
+                    ?: JSONObject()
+
+                val txns = pair.optJSONObject("txns")
+                    ?.optJSONObject("h1")
+                    ?: JSONObject()
+
+                val change = pair.optJSONObject("priceChange")
+                    ?: JSONObject()
+
+                val price = readNumber(pair, "priceUsd")
+                    ?.takeIf { it > 0.0 }
+
+                result.add(
+                    DexPool(
+                        address = pairAddress,
+                        tokenAddress = tokenAddress,
+                        name = name,
+                        symbol = symbol,
+                        network = "solana",
+                        dex = pair.optString("dexId"),
+                        priceUsd = price,
+                        liquidityUsd = readNumber(
+                            liquidity,
+                            "usd"
+                        ),
+                        volume1hUsd = readNumber(
+                            volume,
+                            "h1"
+                        ),
+                        buyers1h = readInteger(
+                            txns,
+                            "buys"
+                        ),
+                        sellers1h = readInteger(
+                            txns,
+                            "sells"
+                        ),
+                        uniqueTraders1h = null,
+                        priceChange1h = readNumber(
+                            change,
+                            "h1",
+                            allowNegative = true
+                        ),
+                        createdAt = pair.optLong(
+                            "pairCreatedAt",
+                            0L
+                        ).toString()
+                    )
+                )
+            }
+        }
+
+        return result.distinctBy {
+            it.network + ":" + it.address
+        }
+    }
+}
