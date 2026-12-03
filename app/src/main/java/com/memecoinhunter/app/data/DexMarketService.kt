@@ -29,7 +29,7 @@ class DexMarketService {
                 if ((code == 429 || code >= 500) && attempt < 2) {
                     val retryAfter = connection.getHeaderField("Retry-After")?.toLongOrNull()
                     val waitSeconds = retryAfter ?: (3L * (attempt + 1))
-                    Thread.sleep(waitSeconds.coerceIn(2L, 15L) * 1000L)
+                    sleepBeforeRetry(waitSeconds.coerceIn(2L, 15L) * 1000L)
                     continue
                 }
                 throw IllegalStateException("HTTP $code")
