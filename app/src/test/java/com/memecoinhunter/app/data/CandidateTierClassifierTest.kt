@@ -34,7 +34,9 @@ class CandidateTierClassifierTest {
         defaultAccountState: String? = "1",
         balanceMutable: Boolean? = false,
         topHolderPercent: Double? = 5.0,
-        topTenHolderPercent: Double? = 35.0
+        topTenHolderPercent: Double? = 35.0,
+        transferFeePresent: Boolean? = false,
+        transferHookPresent: Boolean? = false
     ) = TokenSecurityAssessment(
         tokenAddress = "TestSolanaTokenAddress",
         mintable = mintable,
@@ -45,9 +47,9 @@ class CandidateTierClassifierTest {
         defaultAccountState = defaultAccountState,
         balanceMutable = balanceMutable,
         defaultAccountStateUpgradable = null,
-        transferFeePresent = null,
+        transferFeePresent = transferFeePresent,
         transferFeeUpgradable = null,
-        transferHookPresent = null,
+        transferHookPresent = transferHookPresent,
         transferHookUpgradable = null,
         holderCount = 100L,
         topHolderPercent = topHolderPercent,
@@ -103,6 +105,26 @@ class CandidateTierClassifierTest {
             CandidateTier.HIGH_RISK,
             CandidateTierClassifier.classify(
                 95, 100, assessment(defaultAccountState = "2")
+            )
+        )
+    }
+
+    @Test
+    fun transferFeePresenceRequiresManualCautionEvenWithHighScore() {
+        assertEquals(
+            CandidateTier.CAUTION,
+            CandidateTierClassifier.classify(
+                95, 100, assessment(transferFeePresent = true)
+            )
+        )
+    }
+
+    @Test
+    fun transferHookPresenceRequiresManualCautionEvenWithHighScore() {
+        assertEquals(
+            CandidateTier.CAUTION,
+            CandidateTierClassifier.classify(
+                95, 100, assessment(transferHookPresent = true)
             )
         )
     }
