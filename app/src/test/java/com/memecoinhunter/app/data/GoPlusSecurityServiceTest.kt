@@ -172,6 +172,62 @@ class GoPlusSecurityServiceTest {
         assertTrue(first.buyBlocked)
     }
 
+
+    @Test
+    fun malformedJsonIsRejected() {
+        try {
+            parseGoPlusAssessment(address, """{"code":1,"result":""")
+            fail("Malformed JSON must not produce an assessment")
+        } catch (_: org.json.JSONException) {
+            // Expected: malformed provider data is not a valid assessment.
+        }
+    }
+
+    @Test
+    fun unsuccessfulApiCodeIsRejected() {
+        try {
+            parseGoPlusAssessment(address, """{"code":0,"result":{}}""")
+            fail("Unsuccessful API response must be rejected")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("not successful"))
+        }
+    }
+
+    @Test
+    fun missingTokenDataIsRejected() {
+        try {
+            parseGoPlusAssessment(address, """{"code":1,"result":{}}""")
+            fail("Missing token data must be rejected")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("missing"))
+        }
+    }
+
+    @Test
+    fun failedProviderResponseIsNotCached() {
+        var requestCount = 0
+        val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        val service = GoPlusSecurityService {
+            requestCount++
+            if (requestCount == 1) {
+                throw IllegalStateException("simulated network timeout")
+            }
+            responseForCacheTest(it)
+        }
+
+        try {
+            service.fetchAssessment(validAddress)
+            fail("First request should fail")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("timeout"))
+        }
+
+        val second = service.fetchAssessment(validAddress)
+        assertEquals(2, requestCount)
+        assertTrue(second.buyBlocked)
+        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", second.status)
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
