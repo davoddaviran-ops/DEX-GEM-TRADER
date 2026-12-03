@@ -71,7 +71,7 @@ class DexScreenerService {
                     val waitSeconds =
                         retryAfter ?: (3L * (attempt + 1))
 
-                    Thread.sleep(
+                    sleepBeforeRetry(
                         waitSeconds.coerceIn(2L, 15L) * 1000L
                     )
                     continue
