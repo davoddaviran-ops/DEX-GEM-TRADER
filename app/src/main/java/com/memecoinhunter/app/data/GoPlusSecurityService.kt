@@ -159,6 +159,10 @@ internal fun parseGoPlusAssessment(
     if (holders == null || holders.length() == 0) reasons.add("Holder distribution unavailable")
     if (topTenHolderPercent == null) reasons.add("Top-ten holder concentration unavailable")
     if (transferFeePresent == null) reasons.add("Transfer fee details unavailable")
+    if (metadataMutable == null) reasons.add("Metadata mutability status unavailable")
+    if (stateUpgradable == null) reasons.add("Default account state upgradeability unavailable")
+    if (feeUpgradable == null) reasons.add("Transfer fee upgradeability unavailable")
+    if (hookUpgradable == null) reasons.add("Transfer hook upgradeability unavailable")
 
     val criticalKnown = mintable != null &&
         freezable != null &&
@@ -176,13 +180,25 @@ internal fun parseGoPlusAssessment(
         highTopHolderConcentration ||
         highTopTenConcentration
 
+    val extendedAuthoritiesKnown = metadataMutable != null &&
+        stateUpgradable != null &&
+        feeUpgradable != null &&
+        hookUpgradable != null
+
+    val extendedAuthorityRisk = metadataMutable == true ||
+        stateUpgradable == true ||
+        feeUpgradable == true ||
+        hookUpgradable == true
+
     val minimumDataPresent = holderCount != null &&
         holderCount > 0 &&
         holders != null &&
         holders.length() == 10 &&
         topTenHolderPercent != null
 
-    val finalStatus = if (criticalKnown && !criticalRisk && minimumDataPresent) {
+    val finalStatus = if (criticalKnown && !criticalRisk && minimumDataPresent &&
+        extendedAuthoritiesKnown && !extendedAuthorityRisk
+    ) {
         "PARTIAL CHECK ONLY — BUY BLOCKED"
     } else {
         "NOT VERIFIED — BLOCK BUY"
