@@ -206,6 +206,21 @@ class DexMomentumScorerTest {
     }
 
     @Test
+    fun zeroUniqueTraderCountIsNotCountedAsValidMetric() {
+        val zeroTraderCount = pool(
+            "ZERO_TRADERS",
+            traders = 0
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(zeroTraderCount))
+        val scored = result.first()
+
+        assertNotNull(scored.score)
+        assertNull(scored.componentScores["unique_traders"])
+        assertEquals(80, scored.completeness)
+    }
+
+    @Test
     fun missingPoolCreationTimeCannotReceiveScore() {
         val unknownAge = pool("UNKNOWN_AGE", createdAt = "")
 

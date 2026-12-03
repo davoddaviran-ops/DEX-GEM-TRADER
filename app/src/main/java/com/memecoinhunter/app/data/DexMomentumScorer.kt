@@ -69,7 +69,7 @@ class DexMomentumScorer {
             { it.volume1hUsd?.takeIf { v -> v.isFinite() && v >= 0.0 } },
             { logarithmicScore(it, MIN_VOLUME_1H_USD, 100_000.0) }),
         Metric("unique_traders", 20,
-            { it.uniqueTraders1h?.toDouble()?.takeIf { v -> v >= 0.0 } },
+            { it.uniqueTraders1h?.toDouble()?.takeIf { v -> v > 0.0 } },
             { logarithmicScore(it, 5.0, 100.0) }),
         Metric("liquidity", 25,
             { it.liquidityUsd?.takeIf { v -> v.isFinite() && v >= 0.0 } },
@@ -114,7 +114,7 @@ class DexMomentumScorer {
             val volume = pool.volume1hUsd
             val hasMinimumMarketData =
                 liquidity != null && liquidity.isFinite() && liquidity >= MIN_LIQUIDITY_USD &&
-                volume != null && volume.isFinite() && volume >= MIN_VOLUME_1H_USD
+                    volume != null && volume.isFinite() && volume >= MIN_VOLUME_1H_USD
             val eligible = isFreshPool(pool.createdAt) &&
                 hasMinimumMarketData && presentCount >= MIN_VALID_METRICS && totalWeight > 0
             val score = if (eligible) {
