@@ -82,7 +82,11 @@ class GoPlusHttpTransportTest {
                   "non_transferable":"0",
                   "default_account_state":"1",
                   "balance_mutable_authority":{"status":"0"},
+                  "metadata_mutable":{"status":"0"},
+                  "default_account_state_upgradable":{"status":"0"},
                   "transfer_fee":{},
+                  "transfer_fee_upgradable":{"status":"0"},
+                  "transfer_hook_upgradable":{"status":"0"},
                   "holder_count":"1000",
                   "holders":[$holders]
                 }
