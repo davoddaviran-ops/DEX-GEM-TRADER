@@ -159,10 +159,10 @@ class GoPlusSecurityServiceTest {
     @Test
     fun repeatedRequestUsesCache() {
         var requestCount = 0
-        val service = GoPlusSecurityService { token ->
+        val service = GoPlusSecurityService(responseProvider = { token ->
             requestCount++
             responseForCacheTest(token)
-        }
+        })
 
         val first = service.fetchAssessment("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
         val second = service.fetchAssessment("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
@@ -207,13 +207,13 @@ class GoPlusSecurityServiceTest {
     fun failedProviderResponseIsNotCached() {
         var requestCount = 0
         val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-        val service = GoPlusSecurityService {
+        val service = GoPlusSecurityService(responseProvider = {
             requestCount++
             if (requestCount == 1) {
                 throw IllegalStateException("simulated network timeout")
             }
-            responseForCacheTest(it)
-        }
+            responseForCacheTest("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
+        })
 
         try {
             service.fetchAssessment(validAddress)
@@ -232,10 +232,10 @@ class GoPlusSecurityServiceTest {
     fun emptyProviderResponseIsNotCached() {
         var requestCount = 0
         val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-        val service = GoPlusSecurityService {
+        val service = GoPlusSecurityService(responseProvider = {
             requestCount++
             ""
-        }
+        })
 
         repeat(2) {
             try {
