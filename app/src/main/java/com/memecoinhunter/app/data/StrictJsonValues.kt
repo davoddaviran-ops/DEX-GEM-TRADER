@@ -44,3 +44,14 @@ internal fun JSONObject.strictNonNegativeInt(key: String): Int? {
     if (!has(key) || isNull(key)) return null
     return strictJsonNonNegativeInt(opt(key))
 }
+
+/** Reads a non-negative integer only when the JSON value is a number, not a numeric string. */
+internal fun JSONObject.strictNumericNonNegativeInt(key: String): Int? {
+    if (!has(key) || isNull(key)) return null
+    val value = opt(key) as? Number ?: return null
+    val parsed = value.toDouble()
+    if (!parsed.isFinite() || parsed < 0.0 || parsed > Int.MAX_VALUE.toDouble() || parsed % 1.0 != 0.0) {
+        return null
+    }
+    return parsed.toInt()
+}
