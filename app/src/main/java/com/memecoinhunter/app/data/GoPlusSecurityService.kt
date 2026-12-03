@@ -293,7 +293,7 @@ class GoPlusSecurityService(
                         throw IllegalStateException("GoPlus HTTP $responseCode")
                     }
 
-                    connection.inputStream.bufferedReader().use { it.readText() }
+                    connection.inputStream.use { it.readUtf8Limited() }
                 } finally {
                     connection.disconnect()
                 }
