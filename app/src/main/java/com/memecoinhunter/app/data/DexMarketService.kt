@@ -13,6 +13,7 @@ class DexMarketService {
 
         for (attempt in 0..2) {
             val connection = URL(endpoint).openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
             try {
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 10000

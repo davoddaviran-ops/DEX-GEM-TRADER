@@ -44,6 +44,7 @@ class DexScreenerService {
             val connection =
                 URL(endpoint).openConnection() as HttpURLConnection
 
+            connection.instanceFollowRedirects = false
             try {
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 10000

@@ -277,6 +277,7 @@ class GoPlusSecurityService(
                 val url = URL(endpoint)
                 val connection = connectionProvider?.invoke(url)
                     ?: (url.openConnection() as HttpURLConnection)
+                connection.instanceFollowRedirects = false
 
                 try {
                     connection.requestMethod = "GET"
