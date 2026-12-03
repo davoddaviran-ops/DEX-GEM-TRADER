@@ -140,7 +140,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun missingTransferHookFieldDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\\\"transfer_hook\\\":[],",
+            "\"transfer_hook\":[],",
             ""
         )
         val result = parseGoPlusAssessment(address, incomplete)
