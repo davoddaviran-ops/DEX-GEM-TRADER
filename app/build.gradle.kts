@@ -33,7 +33,7 @@ android {
     signingConfigs {
         if (hasValidSigningProps) {
             create("release") {
-                storeType = "PKCS12"
+                storeType = System.getenv("ANDROID_KEYSTORE_TYPE") ?: "PKCS12"
                 storeFile = if (hasEnvSigning) {
                     file(envSigning["storeFile"]!!)
                 } else {
