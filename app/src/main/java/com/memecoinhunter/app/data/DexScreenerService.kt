@@ -2,19 +2,25 @@ package com.memecoinhunter.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.DateTimeException
-import java.time.Instant
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 internal fun normalizeDexScreenerCreatedAt(epochMillis: Long): String {
     // The scorer accepts four-digit ISO years only.
     if (epochMillis <= 0L || epochMillis > 253402300799999L) return ""
-    return try {
-        Instant.ofEpochMilli(epochMillis).toString()
-    } catch (_: DateTimeException) {
-        ""
+    val pattern = if (epochMillis % 1000L == 0L) {
+        "yyyy-MM-dd'T'HH:mm:ss'Z'"
+    } else {
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
     }
+    return SimpleDateFormat(pattern, Locale.US).apply {
+        isLenient = false
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(Date(epochMillis))
 }
 
 data class DexScreenerCandidate(
