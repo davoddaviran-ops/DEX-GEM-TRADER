@@ -2,12 +2,15 @@ package com.memecoinhunter.app.data
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.CharacterCodingException
 
 internal const val MAX_HTTP_RESPONSE_BYTES = 1_048_576
 
 /**
  * Reads at most the configured response limit plus one detection byte.
- * Oversized provider responses are rejected before JSON parsing.
+ * Oversized or invalid UTF-8 provider responses are rejected before JSON parsing.
  */
 internal fun InputStream.readUtf8Limited(
     maxBytes: Int = MAX_HTTP_RESPONSE_BYTES
@@ -32,5 +35,13 @@ internal fun InputStream.readUtf8Limited(
         totalBytes += count
     }
 
-    return String(output.toByteArray(), Charsets.UTF_8)
+    return try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(output.toByteArray()))
+            .toString()
+    } catch (error: CharacterCodingException) {
+        throw IllegalStateException("HTTP response body is not valid UTF-8", error)
+    }
 }
