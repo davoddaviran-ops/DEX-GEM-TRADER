@@ -77,7 +77,8 @@ class DexMomentumScorer {
         Metric("price_momentum", 15,
             { it.priceChange1h?.takeIf { v -> v.isFinite() } },
             {
-                (((it.coerceIn(-50.0, 20.0) + 50.0) / 70.0) * 100.0)
+                if (!it.isFinite() || it <= 0.0) 0
+                else ((it.coerceAtMost(20.0) / 20.0) * 100.0)
                     .roundToInt().coerceIn(0, 100)
             }),
         Metric("buy_pressure", 15,
