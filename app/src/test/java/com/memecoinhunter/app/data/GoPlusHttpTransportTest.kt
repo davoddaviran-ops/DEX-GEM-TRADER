@@ -1,7 +1,6 @@
 package com.memecoinhunter.app.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -109,13 +108,11 @@ class GoPlusHttpTransportTest {
 
         override fun usingProxy(): Boolean = false
 
-        override val responseCode: Int
-            get() {
+        override fun getResponseCode(): Int {
                 if (timeoutOnResponseCode) throw SocketTimeoutException("simulated read timeout")
                 return status
             }
 
-        override val inputStream: InputStream
-            get() = ByteArrayInputStream(body.toByteArray(Charsets.UTF_8))
+        override fun getInputStream(): InputStream = ByteArrayInputStream(body.toByteArray(Charsets.UTF_8))
     }
 }
