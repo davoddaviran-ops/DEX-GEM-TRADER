@@ -253,10 +253,10 @@ class GoPlusSecurityServiceTest {
     fun malformedProviderResponseIsNotCached() {
         var requestCount = 0
         val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-        val service = GoPlusSecurityService {
+        val service = GoPlusSecurityService(responseProvider = {
             requestCount++
             """{"code":1,"result":"""
-        }
+        })
 
         repeat(2) {
             try {
