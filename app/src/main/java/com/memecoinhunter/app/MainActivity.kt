@@ -22,6 +22,8 @@ import com.memecoinhunter.app.data.DexPool
 import com.memecoinhunter.app.data.ScoredPool
 import com.memecoinhunter.app.data.GoPlusSecurityService
 import com.memecoinhunter.app.data.TokenSecurityAssessment
+import com.memecoinhunter.app.data.CandidateTier
+import com.memecoinhunter.app.data.CandidateTierClassifier
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -38,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private val executor = Executors.newFixedThreadPool(3)
     private val goPlusSecurityService = GoPlusSecurityService()
     private val securityStatusViews = mutableMapOf<String, MutableList<TextView>>()
+    private val candidateTierViews = mutableMapOf<String, MutableList<TextView>>()
+    private val scoredPoolsByToken = mutableMapOf<String, ScoredPool>()
     private val dataLoading = java.util.concurrent.atomic.AtomicBoolean(false)
     private val marketLoading = java.util.concurrent.atomic.AtomicBoolean(false)
     private val marketGeneration = java.util.concurrent.atomic.AtomicInteger(0)
@@ -481,6 +485,30 @@ class MainActivity : AppCompatActivity() {
                 else Color.rgb(255, 190, 90)
             )
         }
+        updateCandidateTier(assessment.tokenAddress, assessment)
+    }
+
+    private fun updateCandidateTier(
+        tokenAddress: String,
+        assessment: TokenSecurityAssessment? = null
+    ) {
+        val scored = scoredPoolsByToken[tokenAddress] ?: return
+        val tier = CandidateTierClassifier.classify(
+            scored.score,
+            scored.completeness,
+            assessment
+        )
+        candidateTierViews[tokenAddress]?.forEach { view ->
+            view.text = tier.title + "\n" + tier.explanation +
+                "\nاین دسته‌بندی توصیه خرید نیست."
+            view.setTextColor(
+                when (tier) {
+                    CandidateTier.REVIEW -> Color.rgb(80, 190, 145)
+                    CandidateTier.CAUTION -> Color.rgb(255, 190, 90)
+                    CandidateTier.HIGH_RISK -> Color.rgb(255, 120, 100)
+                }
+            )
+        }
     }
 
 
@@ -529,6 +557,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderSignals(scoredPools: List<ScoredPool>) {
         val container = signalListContainer ?: return
         container.removeAllViews()
+        candidateTierViews.clear()
+        scoredPoolsByToken.clear()
 
         val candidates = scoredPools
             .filter { it.score != null }
@@ -593,6 +623,16 @@ class MainActivity : AppCompatActivity() {
                 setLineSpacing(dp(4).toFloat(), 1f)
             }
             content.addView(details)
+            scoredPoolsByToken[pool.tokenAddress] = scored
+            val tierView = TextView(this).apply {
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(8), 0, dp(4))
+            }
+            content.addView(tierView)
+            candidateTierViews.getOrPut(pool.tokenAddress) { mutableListOf() }
+                .add(tierView)
+            updateCandidateTier(pool.tokenAddress)
 
             val security = TextView(this).apply {
                 text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
@@ -779,6 +819,10 @@ class MainActivity : AppCompatActivity() {
                                     postUi {
                                         if (generation == marketGeneration.get()) {
                                             securityStatusViews[tokenAddress]?.forEach { it.text = message }
+                                            candidateTierViews[tokenAddress]?.forEach {
+                                                it.text = "سطح ۲ — نیازمند احتیاط\nبررسی امنیتی دریافت نشد؛ وضعیت تأییدنشده است.\nخرید همچنان مسدود است."
+                                                it.setTextColor(Color.rgb(255, 190, 90))
+                                            }
                                         }
                                     }
                                 }
