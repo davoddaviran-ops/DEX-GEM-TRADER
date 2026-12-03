@@ -4,12 +4,26 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal fun validateDexMarketEndpoint(endpoint: String) {
+    val url = URL(endpoint)
+    require(url.protocol.equals("https", ignoreCase = true)) {
+        "Only HTTPS endpoints are allowed"
+    }
+    require(url.host.equals("api.geckoterminal.com", ignoreCase = true)) {
+        "Untrusted market API host"
+    }
+    require(url.port == -1 || url.port == 443) {
+        "Untrusted market API port"
+    }
+    require(url.userInfo == null && url.ref == null) {
+        "Invalid market API URL authority or fragment"
+    }
+}
+
 class DexMarketService {
 
     fun getJson(endpoint: String): JSONObject {
-        require(endpoint.startsWith("https://")) {
-            "Only HTTPS endpoints are allowed"
-        }
+        validateDexMarketEndpoint(endpoint)
 
         for (attempt in 0..2) {
             val connection = URL(endpoint).openConnection() as HttpURLConnection
