@@ -1,6 +1,7 @@
 package com.memecoinhunter.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -31,6 +32,7 @@ class GoPlusHttpTransportTest {
         }
 
         assertTrue(connections.first().disconnected)
+        assertFalse(connections.first().instanceFollowRedirects)
         val recovered = service.fetchAssessment(address)
 
         assertEquals(2, requestCount)
