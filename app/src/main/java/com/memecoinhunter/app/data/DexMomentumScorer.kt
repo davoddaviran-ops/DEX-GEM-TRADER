@@ -34,7 +34,7 @@ class DexMomentumScorer {
 
     private fun isFreshPool(createdAt: String): Boolean {
         val match = Regex(
-            """^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d+))?Z$"""
+            """^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$"""
         ).matchEntire(createdAt) ?: return false
         val fraction = match.groupValues[2].padEnd(3, '0').take(3)
         val normalized = match.groupValues[1] + "." + fraction + "Z"
@@ -60,119 +60,67 @@ class DexMomentumScorer {
         maximum: Double
     ): Int {
         if (!value.isFinite() || value <= minimum) return 0
-
         val ratio = ln(value / minimum) / ln(maximum / minimum)
-
-        return (ratio * 100.0)
-            .roundToInt()
-            .coerceIn(0, 100)
+        return (ratio * 100.0).roundToInt().coerceIn(0, 100)
     }
 
     private val metrics = listOf(
-        Metric(
-            "volume_1h",
-            25,
+        Metric("volume_1h", 25,
             { it.volume1hUsd?.takeIf { v -> v.isFinite() && v >= 0.0 } },
-            { logarithmicScore(it, MIN_VOLUME_1H_USD, 100_000.0) }
-        ),
-        Metric(
-            "unique_traders",
-            20,
+            { logarithmicScore(it, MIN_VOLUME_1H_USD, 100_000.0) }),
+        Metric("unique_traders", 20,
             { it.uniqueTraders1h?.toDouble()?.takeIf { v -> v >= 0.0 } },
-            { logarithmicScore(it, 5.0, 100.0) }
-        ),
-        Metric(
-            "liquidity",
-            25,
+            { logarithmicScore(it, 5.0, 100.0) }),
+        Metric("liquidity", 25,
             { it.liquidityUsd?.takeIf { v -> v.isFinite() && v >= 0.0 } },
-            { logarithmicScore(it, MIN_LIQUIDITY_USD, 100_000.0) }
-        ),
-        Metric(
-            "price_momentum",
-            15,
+            { logarithmicScore(it, MIN_LIQUIDITY_USD, 100_000.0) }),
+        Metric("price_momentum", 15,
             { it.priceChange1h?.takeIf { v -> v.isFinite() } },
             {
                 (((it.coerceIn(-50.0, 20.0) + 50.0) / 70.0) * 100.0)
-                    .roundToInt()
-                    .coerceIn(0, 100)
-            }
-        ),
-        Metric(
-            "buy_pressure",
-            15,
+                    .roundToInt().coerceIn(0, 100)
+            }),
+        Metric("buy_pressure", 15,
             {
                 val buyers = it.buyers1h
                 val sellers = it.sellers1h
-
-                if (
-                    buyers == null || sellers == null ||
-                    buyers < 0 || sellers < 0
-                ) {
-                    null
-                } else {
+                if (buyers == null || sellers == null || buyers < 0 || sellers < 0) null
+                else {
                     val total = buyers.toDouble() + sellers.toDouble()
-                    if (total <= 0.0) null
-                    else buyers.toDouble() / total * 100.0
+                    if (total <= 0.0) null else buyers.toDouble() / total * 100.0
                 }
             },
-            { it.coerceIn(0.0, 100.0).roundToInt() }
-        )
+            { it.coerceIn(0.0, 100.0).roundToInt() })
     )
 
     fun scoreAll(pools: List<DexPool>): List<ScoredPool> {
         if (pools.isEmpty()) return emptyList()
-
         return pools.map { pool ->
             val components = mutableMapOf<String, Int?>()
             var weightedTotal = 0.0
             var totalWeight = 0
-
             for (metric in metrics) {
                 val value = metric.value(pool)
-
                 val component = value?.let(metric.score)
                 components[metric.key] = component
-
                 if (component != null) {
                     weightedTotal += component * metric.weight
                     totalWeight += metric.weight
                 }
             }
-
             val presentCount = components.values.count { it != null }
             val completeness = presentCount * 100 / metrics.size
-
             val liquidity = pool.liquidityUsd
             val volume = pool.volume1hUsd
-
             val hasMinimumMarketData =
-                liquidity != null &&
-                liquidity.isFinite() &&
-                liquidity >= MIN_LIQUIDITY_USD &&
-                volume != null &&
-                volume.isFinite() &&
-                volume >= MIN_VOLUME_1H_USD
-
-            val eligible =
-                isFreshPool(pool.createdAt) &&
-                hasMinimumMarketData &&
-                presentCount >= MIN_VALID_METRICS &&
-                totalWeight > 0
-
+                liquidity != null && liquidity.isFinite() && liquidity >= MIN_LIQUIDITY_USD &&
+                volume != null && volume.isFinite() && volume >= MIN_VOLUME_1H_USD
+            val eligible = isFreshPool(pool.createdAt) &&
+                hasMinimumMarketData && presentCount >= MIN_VALID_METRICS && totalWeight > 0
             val score = if (eligible) {
-                (weightedTotal / totalWeight)
-                    .roundToInt()
-                    .coerceIn(0, 100)
-            } else {
-                null
-            }
-
-            ScoredPool(
-                pool = pool,
-                score = score,
-                completeness = completeness,
-                componentScores = components
-            )
+                (weightedTotal / totalWeight).roundToInt().coerceIn(0, 100)
+            } else null
+            ScoredPool(pool, score, completeness, components)
         }.sortedWith(
             compareByDescending<ScoredPool> { it.score ?: -1 }
                 .thenByDescending { it.completeness }
