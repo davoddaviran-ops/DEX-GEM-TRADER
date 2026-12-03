@@ -101,7 +101,7 @@ internal fun parseGoPlusAssessment(
             holders.optJSONObject(index)
                 ?.let { parseHolderPercent(it.optString("percent")) }
         }
-        if (values.size == 10) values.sum() else null
+        if (values.size == 10) values.sum().takeIf { it <= 100.0 } else null
     } else {
         null
     }
@@ -127,7 +127,14 @@ internal fun parseGoPlusAssessment(
         "$key:$type"
     }
 
+    // Conservative concentration flags are screening heuristics, not proof of fraud.
+    val highTopHolderConcentration = topHolderPercent != null && topHolderPercent >= 20.0
+    val highTopTenConcentration = topTenHolderPercent != null && topTenHolderPercent >= 50.0
+
     val reasons = mutableListOf<String>()
+
+    if (highTopHolderConcentration) reasons.add("Top holder concentration is high (20% or more) — manual review required")
+    if (highTopTenConcentration) reasons.add("Top-ten holder concentration is high (50% or more) — manual review required")
 
     if (mintable == true) reasons.add("Mint authority risk")
     if (freezable == true) reasons.add("Freeze authority risk")
@@ -165,7 +172,9 @@ internal fun parseGoPlusAssessment(
         closable == true ||
         nonTransferable == true ||
         defaultAccountState == "2" ||
-        balanceMutable == true
+        balanceMutable == true ||
+        highTopHolderConcentration ||
+        highTopTenConcentration
 
     val minimumDataPresent = holderCount != null &&
         holderCount > 0 &&
