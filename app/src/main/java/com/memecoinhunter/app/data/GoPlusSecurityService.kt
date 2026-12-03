@@ -52,7 +52,7 @@ internal fun parseGoPlusAssessment(
 
     fun status(key: String): Boolean? {
         val obj = token.optJSONObject(key) ?: return null
-        return when (obj.optString("status")) {
+        return when (obj.opt("status") as? String) {
             "0" -> false
             "1" -> true
             else -> null
@@ -63,15 +63,15 @@ internal fun parseGoPlusAssessment(
     val freezable = status("freezable")
     val closable = status("closable")
 
-    val nonTransferable = when (token.optString("non_transferable")) {
+    val nonTransferable = when (token.opt("non_transferable") as? String) {
         "0" -> false
         "1" -> true
         else -> null
     }
 
     val metadataMutable = status("metadata_mutable")
-    val stateRaw = token.optString("default_account_state")
-    val defaultAccountState = stateRaw.takeIf { it == "1" || it == "2" }
+    val stateRaw = token.opt("default_account_state") as? String
+    val defaultAccountState = stateRaw?.takeIf { it == "1" || it == "2" }
     val balanceMutable = status("balance_mutable_authority")
     val stateUpgradable = status("default_account_state_upgradable")
 

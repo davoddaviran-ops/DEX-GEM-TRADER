@@ -443,6 +443,49 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.reasons.contains("Transfer fee configuration reported — inspect details"))
     }
 
+
+    @Test
+    fun numericNonTransferableFlagIsRejectedAsMalformed() {
+        val incomplete = response().replace(
+            "\"non_transferable\":\"0\"",
+            "\"non_transferable\":0"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.nonTransferable)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer status unavailable"))
+    }
+
+    @Test
+    fun numericDefaultAccountStateIsRejectedAsMalformed() {
+        val incomplete = response().replace(
+            "\"default_account_state\":\"1\"",
+            "\"default_account_state\":1"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.defaultAccountState)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Default account state unavailable"))
+    }
+
+    @Test
+    fun numericAuthorityStatusIsRejectedAsMalformed() {
+        val incomplete = response().replace(
+            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":0}"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.mintable)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Mint status unavailable"))
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
