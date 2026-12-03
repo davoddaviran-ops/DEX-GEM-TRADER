@@ -39,10 +39,7 @@ class DexPoolParser {
     ): Double? {
         if (!obj.has(key) || obj.isNull(key)) return null
 
-        val value = obj.optString(key).toDoubleOrNull()
-            ?: return null
-
-        return value.takeIf { it.isFinite() }
+        return obj.strictNumber(key)
     }
 
     private fun readNonNegativeNumber(
@@ -58,9 +55,7 @@ class DexPoolParser {
     ): Int? {
         if (!obj.has(key) || obj.isNull(key)) return null
 
-        return obj.optString(key)
-            .toIntOrNull()
-            ?.takeIf { it >= 0 }
+        return obj.strictNonNegativeInt(key)
     }
 
     fun parse(json: JSONObject): List<DexPool> {

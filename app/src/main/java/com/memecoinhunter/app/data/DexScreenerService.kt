@@ -137,12 +137,8 @@ class DexScreenerService {
     ): Double? {
         if (!obj.has(key) || obj.isNull(key)) return null
 
-        val value = obj.optString(key).toDoubleOrNull()
-            ?: return null
-
-        if (!value.isFinite()) return null
+        val value = obj.strictNumber(key) ?: return null
         if (!allowNegative && value < 0.0) return null
-
         return value
     }
 
@@ -152,9 +148,7 @@ class DexScreenerService {
     ): Int? {
         if (!obj.has(key) || obj.isNull(key)) return null
 
-        return obj.optString(key)
-            .toIntOrNull()
-            ?.takeIf { it >= 0 }
+        return obj.strictNonNegativeInt(key)
     }
 
     fun fetchSolanaPools(
