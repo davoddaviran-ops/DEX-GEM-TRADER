@@ -468,4 +468,65 @@ class GoPlusSecurityServiceTest {
         }
         """.trimIndent()
     }
+
+    @Test
+    fun missingMintAuthorityStatusDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{}"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.mintable)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Mint status unavailable"))
+    }
+
+    @Test
+    fun malformedNonTransferableShapeDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"non_transferable\":\"0\"",
+            "\"non_transferable\":{}"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.nonTransferable)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer status unavailable"))
+    }
+
+    @Test
+    fun malformedDefaultAccountStateDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"default_account_state\":\"1\"",
+            "\"default_account_state\":{}"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.defaultAccountState)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Default account state unavailable"))
+    }
+
+    @Test
+    fun malformedHolderRowsDoNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"holders\":[",
+            "\"holders\":{\"unexpected\":["
+        ).replace(
+            "\"trusted_token\":1",
+            "\"trusted_token\":1}"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.topHolderPercent)
+        assertNull(result.topTenHolderPercent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
+    }
+
 }
