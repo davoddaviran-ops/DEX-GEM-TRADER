@@ -80,7 +80,8 @@ class GoPlusSecurityServiceTest {
         val result = parseGoPlusAssessment(address, response())
 
         assertTrue(result.buyBlocked)
-        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", result.status)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer fee details unavailable"))
         assertEquals(1.0, result.topHolderPercent!!, 0.0001)
         assertEquals(10.0, result.topTenHolderPercent!!, 0.0001)
     }
@@ -134,6 +135,20 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.buyBlocked)
         assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
         assertNull(result.topTenHolderPercent)
+    }
+
+    @Test
+    fun missingTransferHookFieldDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\\\"transfer_hook\\\":[],",
+            ""
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.transferHookPresent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer hook details unavailable"))
     }
 
     @Test
@@ -270,7 +285,7 @@ class GoPlusSecurityServiceTest {
         val second = service.fetchAssessment(validAddress)
         assertEquals(2, requestCount)
         assertTrue(second.buyBlocked)
-        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", second.status)
+        assertEquals("NOT VERIFIED — BLOCK BUY", second.status)
     }
 
     @Test
