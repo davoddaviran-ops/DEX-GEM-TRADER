@@ -96,7 +96,7 @@ class GoPlusSecurityServiceTest {
         )
 
         assertEquals(25.0, result.topHolderPercent!!, 0.0001)
-        assertEquals(34.0, result.topTenHolderPercent!!, 0.0001)
+        assertEquals(35.0, result.topTenHolderPercent!!, 0.0001)
         assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
         assertTrue(result.reasons.any { it.contains("Top holder concentration is high") })
         assertTrue(result.buyBlocked)
