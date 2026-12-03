@@ -2,6 +2,7 @@ package com.memecoinhunter.app.data
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 class DexMomentumScorerTest {
 
@@ -12,7 +13,8 @@ class DexMomentumScorerTest {
         liquidity: Double? = 20_000.0,
         change: Double? = 5.0,
         buyers: Int? = 20,
-        sellers: Int? = 10
+        sellers: Int? = 10,
+        createdAt: String = Instant.now().minusSeconds(3600).toString()
     ) = DexPool(
         address = address,
         tokenAddress = "token_$address",
@@ -27,7 +29,7 @@ class DexMomentumScorerTest {
         sellers1h = sellers,
         uniqueTraders1h = traders,
         priceChange1h = change,
-        createdAt = ""
+        createdAt = createdAt
     )
 
     @Test
@@ -113,6 +115,27 @@ class DexMomentumScorerTest {
             50,
             result.first().componentScores["buy_pressure"]
         )
+    }
+
+    @Test
+    fun poolsOlderThanSevenDaysCannotReceiveScore() {
+        val oldPool = pool(
+            "OLD",
+            createdAt = Instant.now().minusSeconds(8 * 24 * 60 * 60L).toString()
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(oldPool))
+
+        assertNull(result.first().score)
+    }
+
+    @Test
+    fun missingPoolCreationTimeCannotReceiveScore() {
+        val unknownAge = pool("UNKNOWN_AGE", createdAt = "")
+
+        val result = DexMomentumScorer().scoreAll(listOf(unknownAge))
+
+        assertNull(result.first().score)
     }
 
     @Test
