@@ -26,8 +26,6 @@ import com.memecoinhunter.app.data.CandidateTier
 import com.memecoinhunter.app.data.CandidateTierClassifier
 import org.json.JSONObject
 import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -694,42 +692,6 @@ class MainActivity : AppCompatActivity() {
         marketMetaView?.text =
             "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
-    }
-
-    private fun requestJson(
-        path: String,
-        timeoutMs: Int = 5000
-    ): JSONObject {
-        var connection: HttpURLConnection? = null
-
-        try {
-            connection = URL(
-                "http://127.0.0.1:8765$path"
-            ).openConnection() as HttpURLConnection
-
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 5000
-            connection.readTimeout = timeoutMs
-            connection.setRequestProperty("Accept", "application/json")
-
-            if (connection.responseCode != 200) {
-                throw Exception("HTTP error")
-            }
-
-            val response = connection.inputStream
-                .bufferedReader()
-                .use { it.readText() }
-
-            val data = JSONObject(response)
-
-            if (!data.optBoolean("ok", false)) {
-                throw Exception("API error")
-            }
-
-            return data
-        } finally {
-            connection?.disconnect()
-        }
     }
 
     private fun postUi(action: () -> Unit) {
