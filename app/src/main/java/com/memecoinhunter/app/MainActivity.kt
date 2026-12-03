@@ -430,6 +430,48 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    private fun addLivePoolCard(scored: ScoredPool) {
+        val pool = scored.pool
+        val container = poolListContainer ?: return
+        val card = MaterialCardView(this).apply {
+            radius = dp(8).toFloat()
+            cardElevation = dp(2).toFloat()
+            setCardBackgroundColor(Color.rgb(17, 23, 34))
+            useCompatPadding = true
+            setContentPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val details = TextView(this).apply {
+            text = pool.name + " (" + pool.symbol + ")\n" +
+                "DEX: " + pool.dex + "\n" +
+                "آدرس توکن: " + pool.tokenAddress + "\n" +
+                "نقدینگی: " + (pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
+                "حجم یک‌ساعته: " + (pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
+                "سن استخر: " + pool.createdAt
+            setTextColor(Color.rgb(245, 242, 234))
+            textSize = 13f
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }
+        content.addView(details)
+        val security = TextView(this).apply {
+            text = "وضعیت امنیتی: NOT VERIFIED — BLOCK BUY"
+            setTextColor(Color.rgb(255, 190, 90))
+            textSize = 12f
+            setPadding(0, dp(10), 0, 0)
+        }
+        content.addView(security)
+        card.addView(content)
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = dp(12)
+        container.addView(card, params)
+    }
+
     private fun renderSignals(scoredPools: List<ScoredPool>) {
         val container = signalListContainer ?: return
         container.removeAllViews()
@@ -547,10 +589,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMarketError() {
         marketListContainer?.removeAllViews()
+        showPoolMessage("دریافت داده زنده استخرها ناموفق بود؛ دوباره تلاش کنید.")
         marketStatusView?.text =
-            "دریافت بازار ناموفق بود؛ اتصال سرور و اینترنت را بررسی کنید."
+            "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
         marketMetaView?.text =
             "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
+        statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
     }
 
     private fun requestJson(
@@ -635,7 +679,13 @@ class MainActivity : AppCompatActivity() {
                     if (generation != marketGeneration.get()) return@postUi
                     securityStatusViews.clear()
                     marketListContainer?.removeAllViews()
-                    scoredPools.forEach { addLiveMarketCard(it) }
+                    poolListContainer?.removeAllViews()
+                    scoredPools.forEach {
+                        addLiveMarketCard(it)
+                        addLivePoolCard(it)
+                    }
+                    poolView?.text = pools.size.toString()
+                    statusView?.text = "● اتصال زنده بازار برقرار است"
                     renderSignals(scoredPools)
                     marketStatusView?.text =
                         (if (failedNetworks.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
@@ -700,72 +750,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchData() {
-        if (!dataLoading.compareAndSet(false, true)) return
-
-        statusView?.text = "در حال اتصال به موتور..."
+        statusView?.text = "در حال اتصال به منبع داده زنده..."
         refreshView?.text = "در حال دریافت اطلاعات..."
-        showPoolMessage("در حال دریافت فهرست استخرها...")
-
-        val pending = java.util.concurrent.atomic.AtomicInteger(2)
-
-        fun finishBaseRequest() {
-            if (pending.decrementAndGet() == 0) {
-                dataLoading.set(false)
-                postUi {
-                    refreshView?.text = "به‌روزرسانی اطلاعات"
-                }
-            }
-        }
-
-        executor.execute {
-            try {
-                val data = requestJson("/status")
-                val pools = data.getInt("pool_count")
-                val reserve = data.getDouble("total_reserve_usd")
-                val lastSeen = data.optString("last_seen", "نامشخص")
-
-                postUi {
-                    statusView?.text = "● اتصال برقرار است؛ اطلاعات دریافت شد"
-                    poolView?.text = pools.toString()
-                    approvedView?.text = "۰"
-                    signalsView?.text = lastCandidateCount.toString()
-
-                    detailsView?.text =
-                        "مجموع نقدینگی ثبت‌شده: " +
-                        formatUsd(reserve) +
-                        "\nآخرین زمان ثبت اطلاعات: $lastSeen" +
-                        "\n\nاین اطلاعات ذخیره‌شده هستند؛ اسکن زنده و سیگنال تحلیلی هنوز فعال نیست."
-                }
-            } catch (e: Exception) {
-                postUi {
-                    statusView?.text =
-                        "اتصال برقرار نشد؛ سرور Termux را بررسی کنید"
-                    detailsView?.text =
-                        "سرور محلی در دسترس نیست. ابتدا آن را در Termux روشن کنید."
-                }
-            } finally {
-                finishBaseRequest()
-            }
-        }
-
-        executor.execute {
-            try {
-                val data = requestJson("/pools")
-                postUi {
-                    renderPools(data)
-                }
-            } catch (e: Exception) {
-                postUi {
-                    showPoolMessage(
-                        "دریافت فهرست استخرها ناموفق بود؛ برای تلاش دوباره به‌روزرسانی را بزنید."
-                    )
-                }
-            } finally {
-                finishBaseRequest()
-            }
-        }
-
+        showPoolMessage("در حال دریافت فهرست زنده استخرها...")
         refreshMarketOnly()
+        refreshView?.text = "به‌روزرسانی اطلاعات"
     }
 
     fun navigateToPage(view: View) {
