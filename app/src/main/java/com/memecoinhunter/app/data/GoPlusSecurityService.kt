@@ -41,7 +41,7 @@ internal fun parseGoPlusAssessment(
     body: String
 ): TokenSecurityAssessment {
     val root = JSONObject(body)
-    if (root.optInt("code", -1) != 1) {
+    if (root.strictNonNegativeInt("code") != 1) {
         throw IllegalStateException("GoPlus API response not successful")
     }
 
@@ -107,11 +107,8 @@ internal fun parseGoPlusAssessment(
         ?.sum()
         ?.takeIf { it <= 100.0 }
 
-    val trustedToken = if (token.has("trusted_token")) {
-        token.optInt("trusted_token")
-    } else {
-        null
-    }
+    val trustedToken = token.strictNonNegativeInt("trusted_token")
+        ?.takeIf { it in 0..1 }
 
     val diagnosticFields = token.keys().asSequence().toList().sorted().map { key ->
         val value = token.opt(key)
