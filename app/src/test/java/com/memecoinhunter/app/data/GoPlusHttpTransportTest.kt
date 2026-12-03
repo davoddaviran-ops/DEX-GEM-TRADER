@@ -35,7 +35,7 @@ class GoPlusHttpTransportTest {
 
         assertEquals(2, requestCount)
         assertTrue(recovered.buyBlocked)
-        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", recovered.status)
+        assertEquals("NOT VERIFIED — BLOCK BUY", recovered.status)
         assertTrue(connections.last().disconnected)
     }
 
@@ -65,7 +65,7 @@ class GoPlusHttpTransportTest {
 
         assertEquals(2, requestCount)
         assertTrue(recovered.buyBlocked)
-        assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", recovered.status)
+        assertEquals("NOT VERIFIED — BLOCK BUY", recovered.status)
         assertTrue(connections.last().disconnected)
     }
 
