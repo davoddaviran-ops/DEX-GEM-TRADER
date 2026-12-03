@@ -11,11 +11,12 @@ class GoPlusSecurityServiceTest {
         state: String = "1",
         hook: Boolean = false,
         includeHolders: Boolean = true,
-        holderRowsCount: Int = 10
+        holderRowsCount: Int = 10,
+        holderPercent: String = "0.01"
     ): String {
         val holderRows = if (includeHolders) {
             (1..holderRowsCount).joinToString(",") {
-                """{"percent":"0.01"}"""
+                """{"percent":"$holderPercent"}"""
             }
         } else {
             ""
@@ -80,6 +81,31 @@ class GoPlusSecurityServiceTest {
         assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", result.status)
         assertEquals(1.0, result.topHolderPercent!!, 0.0001)
         assertEquals(10.0, result.topTenHolderPercent!!, 0.0001)
+    }
+
+    @Test
+    fun highTopTenConcentrationForcesNotVerifiedStatus() {
+        val result = parseGoPlusAssessment(
+            address,
+            response(holderPercent = "0.06")
+        )
+
+        assertTrue(result.buyBlocked)
+        assertEquals(60.0, result.topTenHolderPercent!!, 0.0001)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.any { it.contains("Top-ten holder concentration is high") })
+    }
+
+    @Test
+    fun inconsistentHolderPercentagesAreRejected() {
+        val result = parseGoPlusAssessment(
+            address,
+            response(holderPercent = "0.20")
+        )
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.topTenHolderPercent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
     }
 
     @Test
