@@ -358,6 +358,34 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.reasons.contains("Transfer hook details unavailable"))
     }
 
+    @Test
+    fun malformedTransferFeeArrayDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"transfer_fee\":{},",
+            "\"transfer_fee\":[],"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.transferFeePresent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer fee details unavailable"))
+    }
+
+    @Test
+    fun malformedTransferFeeStringDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"transfer_fee\":{},",
+            "\"transfer_fee\":\"unknown\","
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.transferFeePresent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer fee details unavailable"))
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
