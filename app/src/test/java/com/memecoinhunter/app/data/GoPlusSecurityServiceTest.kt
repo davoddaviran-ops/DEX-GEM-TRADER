@@ -135,6 +135,32 @@ class GoPlusSecurityServiceTest {
     }
 
     @Test
+    fun missingUpgradeableAuthorityDataDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"transfer_hook_upgradable\":{\"status\":\"0\"},",
+            ""
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer hook upgradeability unavailable"))
+    }
+
+    @Test
+    fun upgradeableTransferFeeAuthorityBlocksPartialStatus() {
+        val risky = response().replace(
+            "\"transfer_fee_upgradable\":{\"status\":\"0\"}",
+            "\"transfer_fee_upgradable\":{\"status\":\"1\"}"
+        )
+        val result = parseGoPlusAssessment(address, risky)
+
+        assertTrue(result.buyBlocked)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer fee configuration can be upgraded"))
+    }
+
+    @Test
     fun transferHookIsReportedForInspection() {
         val result = parseGoPlusAssessment(address, response(hook = true))
 
@@ -284,7 +310,10 @@ class GoPlusSecurityServiceTest {
               "metadata_mutable":{"status":"0"},
               "default_account_state":"1",
               "balance_mutable_authority":{"status":"0"},
+              "default_account_state_upgradable":{"status":"0"},
               "transfer_fee":{},
+              "transfer_fee_upgradable":{"status":"0"},
+              "transfer_hook_upgradable":{"status":"0"},
               "holder_count":"1000",
               "holders":[$holders]
             }
