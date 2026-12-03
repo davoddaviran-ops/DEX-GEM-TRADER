@@ -1,7 +1,9 @@
 package com.memecoinhunter.app.data
 
-import java.time.Duration
-import java.time.Instant
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -31,14 +33,24 @@ class DexMomentumScorer {
     )
 
     private fun isFreshPool(createdAt: String): Boolean {
-        val created = runCatching { Instant.parse(createdAt) }.getOrNull()
-            ?: return false
-        val ageSeconds = runCatching {
-            Duration.between(created, Instant.now()).seconds
-        }.getOrNull() ?: return false
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
 
-        return ageSeconds >= -MAX_FUTURE_SKEW_SECONDS &&
-            ageSeconds <= MAX_POOL_AGE_SECONDS
+        val createdAtMillis = patterns.firstNotNullOfOrNull { pattern ->
+            val formatter = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val position = ParsePosition(0)
+            val parsed = formatter.parse(createdAt, position)
+            parsed?.time?.takeIf { position.index == createdAt.length }
+        } ?: return false
+
+        val ageMillis = System.currentTimeMillis() - createdAtMillis
+        return ageMillis >= -MAX_FUTURE_SKEW_SECONDS * 1000L &&
+            ageMillis <= MAX_POOL_AGE_SECONDS * 1000L
     }
 
     private fun logarithmicScore(
