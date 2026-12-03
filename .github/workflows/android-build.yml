@@ -70,6 +70,16 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_STORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            if keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storetype PKCS12 -storepass "$ANDROID_STORE_PASSWORD" >/dev/null 2>&1; then
+              echo "ANDROID_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+              echo "Detected release keystore format: PKCS12"
+            elif keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storetype JKS -storepass "$ANDROID_STORE_PASSWORD" >/dev/null 2>&1; then
+              echo "ANDROID_KEYSTORE_TYPE=JKS" >> "$GITHUB_ENV"
+              echo "Detected release keystore format: JKS"
+            else
+              echo "::error::Decoded keystore is not readable as PKCS12 or JKS. Check the ANDROID_KEYSTORE_BASE64 and ANDROID_STORE_PASSWORD secrets."
+              exit 1
+            fi
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
