@@ -2,8 +2,20 @@ package com.memecoinhunter.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DateTimeException
+import java.time.Instant
 import java.net.HttpURLConnection
 import java.net.URL
+
+internal fun normalizeDexScreenerCreatedAt(epochMillis: Long): String {
+    // The scorer accepts four-digit ISO years only.
+    if (epochMillis <= 0L || epochMillis > 253402300799999L) return ""
+    return try {
+        Instant.ofEpochMilli(epochMillis).toString()
+    } catch (_: DateTimeException) {
+        ""
+    }
+}
 
 data class DexScreenerCandidate(
     val tokenAddress: String,
@@ -247,10 +259,9 @@ class DexScreenerService {
                             "h1",
                             allowNegative = true
                         ),
-                        createdAt = pair.optLong(
-                            "pairCreatedAt",
-                            0L
-                        ).toString()
+                        createdAt = normalizeDexScreenerCreatedAt(
+                            pair.optLong("pairCreatedAt", 0L)
+                        )
                     )
                 )
             }
