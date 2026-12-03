@@ -160,6 +160,7 @@ internal fun parseGoPlusAssessment(
     if (holders == null || holders.length() == 0) reasons.add("Holder distribution unavailable")
     if (topTenHolderPercent == null) reasons.add("Top-ten holder concentration unavailable")
     if (transferFeePresent == null) reasons.add("Transfer fee details unavailable")
+    if (hookPresent == null) reasons.add("Transfer hook details unavailable")
     if (metadataMutable == null) reasons.add("Metadata mutability status unavailable")
     if (stateUpgradable == null) reasons.add("Default account state upgradeability unavailable")
     if (feeUpgradable == null) reasons.add("Transfer fee upgradeability unavailable")
@@ -191,6 +192,11 @@ internal fun parseGoPlusAssessment(
         feeUpgradable == true ||
         hookUpgradable == true
 
+    // Presence/absence of both transfer extensions must be explicit.
+    // Missing or ambiguous provider fields must never count as a clean check.
+    val transferExtensionsKnown = transferFeePresent == false &&
+        hookPresent == false
+
     val minimumDataPresent = holderCount != null &&
         holderCount > 0 &&
         holders != null &&
@@ -198,7 +204,7 @@ internal fun parseGoPlusAssessment(
         topTenHolderPercent != null
 
     val finalStatus = if (criticalKnown && !criticalRisk && minimumDataPresent &&
-        extendedAuthoritiesKnown && !extendedAuthorityRisk
+        extendedAuthoritiesKnown && !extendedAuthorityRisk && transferExtensionsKnown
     ) {
         "PARTIAL CHECK ONLY — BUY BLOCKED"
     } else {
