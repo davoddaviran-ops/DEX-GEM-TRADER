@@ -539,6 +539,17 @@
                     android:textColor="#F5F2EA"
                     android:textSize="13sp" />
                 <TextView
+                    android:id="@+id/signal_refresh_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:background="#D6AD55"
+                    android:text="به‌روزرسانی"
+                    android:textColor="#111722"
+                    android:textStyle="bold"
+                    android:textSize="13sp" />
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"

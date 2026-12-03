@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var marketMetaView: TextView? = null
     private var marketRefreshView: TextView? = null
     private var signalStatusView: TextView? = null
+    private var signalRefreshView: TextView? = null
     private var signalListContainer: LinearLayout? = null
     private var homeSignalsPreviewView: TextView? = null
     private var lastCandidateCount: Int = 0
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         marketMetaView = findViewById(R.id.market_meta)
         marketRefreshView = findViewById(R.id.market_refresh_button)
         signalStatusView = findViewById(R.id.signal_status)
+        signalRefreshView = findViewById(R.id.signal_refresh_button)
         signalListContainer = findViewById(R.id.signal_list_container)
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
 
@@ -102,6 +104,9 @@ class MainActivity : AppCompatActivity() {
 
 
         marketRefreshView?.setOnClickListener {
+            refreshMarketOnly()
+        }
+        signalRefreshView?.setOnClickListener {
             refreshMarketOnly()
         }
 
@@ -740,6 +745,7 @@ class MainActivity : AppCompatActivity() {
         val generation = marketGeneration.incrementAndGet()
 
         marketRefreshView?.text = "در حال دریافت..."
+        signalRefreshView?.text = "در حال دریافت..."
         marketStatusView?.text = "در حال دریافت اطلاعات از GeckoTerminal..."
         marketMetaView?.text = ""
 
@@ -839,8 +845,9 @@ class MainActivity : AppCompatActivity() {
                 marketLoading.set(false)
                 postUi {
                     if (generation == marketGeneration.get()) {
-                        marketRefreshView?.text =
-                            if (success) "به‌روزرسانی بازار" else "تلاش دوباره"
+                        val refreshLabel = if (success) "به‌روزرسانی" else "تلاش دوباره"
+                        marketRefreshView?.text = if (success) "به‌روزرسانی بازار" else refreshLabel
+                        signalRefreshView?.text = refreshLabel
                     }
                 }
             }
