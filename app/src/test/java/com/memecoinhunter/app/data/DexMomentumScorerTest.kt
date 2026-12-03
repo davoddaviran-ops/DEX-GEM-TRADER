@@ -55,6 +55,26 @@ class DexMomentumScorerTest {
     }
 
     @Test
+    fun twoMissingMetricsCannotReceiveScore() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("PARTIAL", change = null, buyers = null, sellers = null))
+        )
+
+        assertNull(result.first().score)
+        assertEquals(60, result.first().completeness)
+    }
+
+    @Test
+    fun oneMissingMetricCanReceiveScoreWithReducedCompleteness() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(pool("MOSTLY_COMPLETE", change = null))
+        )
+
+        assertNotNull(result.first().score)
+        assertEquals(80, result.first().completeness)
+    }
+
+    @Test
     fun lowLiquidityCannotReceiveScore() {
         val result = DexMomentumScorer().scoreAll(
             listOf(pool("LOW_LIQUIDITY", liquidity = 500.0))
