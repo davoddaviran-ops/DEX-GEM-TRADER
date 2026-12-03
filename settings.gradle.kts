@@ -1,4 +1,11 @@
 pluginManagement {
+  resolutionStrategy {
+    eachPlugin {
+      if (requested.id == "com.android.application" || requested.id == "com.android.library") {
+        useModule("com.android.tools.build:gradle:${requested.version}")
+      }
+    }
+  }
   repositories {
     gradlePluginPortal()
     maven { url = uri("/data/data/com.itsaky.androidide/files/home/maven/localMvnRepository") }
