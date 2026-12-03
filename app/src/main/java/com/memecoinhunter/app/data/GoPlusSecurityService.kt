@@ -90,21 +90,22 @@ internal fun parseGoPlusAssessment(
     val holderCount = token.optString("holder_count").toLongOrNull()
     val holders = token.optJSONArray("holders")
 
-    val topHolderPercent = holders
-        ?.optJSONObject(0)
-        ?.let { parseHolderPercent(it.optString("percent")) }
-
-    // Only calculate this when all ten returned holder percentages are valid.
-    // This is the top-ten share, not the complete holder distribution.
-    val topTenHolderPercent = if (holders != null && holders.length() == 10) {
-        val values = (0 until 10).mapNotNull { index ->
+    // Do not assume the provider's holder array is ordered by descending share.
+    // Derive the largest share from the complete ten-row sample.
+    val holderPercentages = if (holders != null && holders.length() == 10) {
+        (0 until 10).mapNotNull { index ->
             holders.optJSONObject(index)
                 ?.let { parseHolderPercent(it.optString("percent")) }
-        }
-        if (values.size == 10) values.sum().takeIf { it <= 100.0 } else null
+        }.takeIf { it.size == 10 }
     } else {
         null
     }
+    val topHolderPercent = holderPercentages?.maxOrNull()
+
+    // This is the top-ten share, not the complete holder distribution.
+    val topTenHolderPercent = holderPercentages
+        ?.sum()
+        ?.takeIf { it <= 100.0 }
 
     val trustedToken = if (token.has("trusted_token")) {
         token.optInt("trusted_token")
