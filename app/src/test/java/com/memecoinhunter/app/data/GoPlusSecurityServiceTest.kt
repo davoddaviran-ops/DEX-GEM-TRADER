@@ -228,6 +228,48 @@ class GoPlusSecurityServiceTest {
         assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", second.status)
     }
 
+    @Test
+    fun emptyProviderResponseIsNotCached() {
+        var requestCount = 0
+        val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        val service = GoPlusSecurityService {
+            requestCount++
+            ""
+        }
+
+        repeat(2) {
+            try {
+                service.fetchAssessment(validAddress)
+                fail("Empty provider response must be rejected")
+            } catch (_: org.json.JSONException) {
+                // Empty provider data must fail closed and remain uncached.
+            }
+        }
+
+        assertEquals(2, requestCount)
+    }
+
+    @Test
+    fun malformedProviderResponseIsNotCached() {
+        var requestCount = 0
+        val validAddress = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        val service = GoPlusSecurityService {
+            requestCount++
+            """{"code":1,"result":"""
+        }
+
+        repeat(2) {
+            try {
+                service.fetchAssessment(validAddress)
+                fail("Malformed provider response must be rejected")
+            } catch (_: org.json.JSONException) {
+                // Malformed provider data must fail closed and remain uncached.
+            }
+        }
+
+        assertEquals(2, requestCount)
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
