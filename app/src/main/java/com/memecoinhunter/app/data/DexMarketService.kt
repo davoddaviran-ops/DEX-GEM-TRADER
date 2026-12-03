@@ -22,7 +22,7 @@ class DexMarketService {
 
                 val code = connection.responseCode
                 if (code == HttpURLConnection.HTTP_OK) {
-                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    val body = connection.inputStream.use { it.readUtf8Limited() }
                     return JSONObject(body)
                 }
 
