@@ -194,8 +194,8 @@ internal fun parseGoPlusAssessment(
 
     // Presence/absence of both transfer extensions must be explicit.
     // Missing or ambiguous provider fields must never count as a clean check.
-    val transferExtensionsKnown = transferFeePresent != null &&
-        hookPresent != null
+    val transferExtensionsKnown = transferFeePresent == false &&
+        hookPresent == false
 
     val minimumDataPresent = holderCount != null &&
         holderCount > 0 &&
