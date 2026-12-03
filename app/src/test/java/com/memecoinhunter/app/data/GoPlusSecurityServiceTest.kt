@@ -386,6 +386,63 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.reasons.contains("Transfer fee details unavailable"))
     }
 
+    @Test
+    fun malformedMintAuthorityShapeDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":\"0\""
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.mintable)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Mint status unavailable"))
+    }
+
+    @Test
+    fun malformedHolderPercentageDoesNotPassPartialCheck() {
+        val incomplete = response().replaceFirst(
+            "\"percent\":\"0.01\"",
+            "\"percent\":\"invalid\""
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.topHolderPercent)
+        assertNull(result.topTenHolderPercent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
+    }
+
+    @Test
+    fun zeroHolderCountDoesNotPassPartialCheck() {
+        val incomplete = response().replace(
+            "\"holder_count\":\"1000\"",
+            "\"holder_count\":\"0\""
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertEquals(0L, result.holderCount)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Valid holder count unavailable"))
+    }
+
+    @Test
+    fun nonEmptyTransferFeeObjectRemainsBlockedForInspection() {
+        val responseWithFee = response().replace(
+            "\"transfer_fee\":{}",
+            "\"transfer_fee\":{\"unknown\":\"1\"}"
+        )
+        val result = parseGoPlusAssessment(address, responseWithFee)
+
+        assertTrue(result.buyBlocked)
+        assertEquals(true, result.transferFeePresent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Transfer fee configuration reported — inspect details"))
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
