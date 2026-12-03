@@ -87,7 +87,7 @@ internal fun parseGoPlusAssessment(
     val hookPresent = hookArray?.let { it.length() > 0 }
     val hookUpgradable = status("transfer_hook_upgradable")
 
-    val holderCount = token.optString("holder_count").toLongOrNull()
+    val holderCount = (token.opt("holder_count") as? String)?.toLongOrNull()
     val holders = token.optJSONArray("holders")
 
     // Do not assume the provider's holder array is ordered by descending share.
@@ -95,7 +95,7 @@ internal fun parseGoPlusAssessment(
     val holderPercentages = if (holders != null && holders.length() == 10) {
         (0 until 10).mapNotNull { index ->
             holders.optJSONObject(index)
-                ?.let { parseHolderPercent(it.optString("percent")) }
+                ?.let { holder -> parseHolderPercent(holder.opt("percent") as? String) }
         }.takeIf { it.size == 10 }
     } else {
         null
