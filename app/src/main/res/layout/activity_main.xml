@@ -368,6 +368,7 @@
                     android:layout_marginTop="10dp"
                     android:padding="16dp"
                     android:background="#111722"
+                    android:id="@+id/home_signals_preview"
                     android:text="هنوز سیگنالی ثبت نشده است"
                     android:textColor="#B8B3A7"
                     android:textSize="12sp" />
@@ -523,19 +524,35 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="سیگنال‌ها"
+                    android:text="نامزدهای بررسی بازار"
                     android:textColor="#F5F2EA"
                     android:textSize="22sp"
                     android:textStyle="bold" />
                 <TextView
+                    android:id="@+id/signal_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:padding="16dp"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
                     android:background="#111722"
-                    android:text="هنوز سیگنالی ثبت نشده است"
-                    android:textColor="#B8B3A7"
-                    android:textSize="12sp" />
+                    android:text="در انتظار دریافت داده‌های بازار..."
+                    android:textColor="#F5F2EA"
+                    android:textSize="13sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:padding="12dp"
+                    android:background="#292316"
+                    android:text="این فهرست فقط نامزدهای دارای امتیاز بازار را نشان می‌دهد؛ توصیه خرید نیست. وضعیت همه توکن‌ها تا زمان تأیید امنیتی NOT VERIFIED — BLOCK BUY باقی می‌ماند."
+                    android:textColor="#D6AD55"
+                    android:textSize="11sp" />
+                <LinearLayout
+                    android:id="@+id/signal_list_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
