@@ -108,6 +108,21 @@ class DexMomentumScorerTest {
     }
 
     @Test
+    fun nonPositivePriceMomentumContributesZero() {
+        val result = DexMomentumScorer().scoreAll(
+            listOf(
+                pool("BEARISH", change = -10.0),
+                pool("FLAT", change = 0.0)
+            )
+        )
+
+        assertEquals(0, result.first { it.pool.symbol == "BEARISH" }
+            .componentScores["price_momentum"])
+        assertEquals(0, result.first { it.pool.symbol == "FLAT" }
+            .componentScores["price_momentum"])
+    }
+
+    @Test
     fun securityRemainsBlocked() {
         val result = DexMomentumScorer().scoreAll(
             listOf(pool("ACTIVE"))
