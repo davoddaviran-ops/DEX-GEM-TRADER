@@ -513,7 +513,7 @@ class GoPlusSecurityServiceTest {
         assertNull(result.topHolderPercent)
         assertNull(result.topTenHolderPercent)
         assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
-        assertTrue(result.reasons.contains("Valid holder percentages unavailable"))
+        assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
     }
 
     private fun responseForCacheTest(token: String): String {
