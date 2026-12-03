@@ -137,7 +137,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun missingUpgradeableAuthorityDataDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\\\"transfer_hook_upgradable\\\":{\\\"status\\\":\\\"0\\\"},",
+            "\"transfer_hook_upgradable\":{\"status\":\"0\"},",
             ""
         )
         val result = parseGoPlusAssessment(address, incomplete)
@@ -150,8 +150,8 @@ class GoPlusSecurityServiceTest {
     @Test
     fun upgradeableTransferFeeAuthorityBlocksPartialStatus() {
         val risky = response().replace(
-            "\\\"transfer_fee_upgradable\\\":{\\\"status\\\":\\\"0\\\"}",
-            "\\\"transfer_fee_upgradable\\\":{\\\"status\\\":\\\"1\\\"}"
+            "\"transfer_fee_upgradable\":{\"status\":\"0\"}",
+            "\"transfer_fee_upgradable\":{\"status\":\"1\"}"
         )
         val result = parseGoPlusAssessment(address, risky)
 
