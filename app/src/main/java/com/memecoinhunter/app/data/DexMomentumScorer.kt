@@ -20,7 +20,7 @@ class DexMomentumScorer {
     companion object {
         private const val MIN_LIQUIDITY_USD = 5_000.0
         private const val MIN_VOLUME_1H_USD = 1_000.0
-        private const val MIN_VALID_METRICS = 3
+        private const val MIN_VALID_METRICS = 4
         private const val MAX_POOL_AGE_SECONDS = 7 * 24 * 60 * 60L
         private const val MAX_FUTURE_SKEW_SECONDS = 5 * 60L
     }
