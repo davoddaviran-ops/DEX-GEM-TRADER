@@ -26,6 +26,8 @@ import com.memecoinhunter.app.data.CandidateTier
 import com.memecoinhunter.app.data.CandidateTierClassifier
 import org.json.JSONObject
 import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -757,6 +759,7 @@ class MainActivity : AppCompatActivity() {
                         " از 1\nشبکه‌های ناموفق: " +
                         (if (failedNetworks.isEmpty()) "هیچ‌کدام" else failedNetworks.joinToString(" | ")) +
                         "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
+                        "\nآخرین دریافت موفق: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()) +
                         "\nوضعیت خرید: NOT VERIFIED — BLOCK BUY"
                     executor.execute {
                         val topTokens = scoredPools
