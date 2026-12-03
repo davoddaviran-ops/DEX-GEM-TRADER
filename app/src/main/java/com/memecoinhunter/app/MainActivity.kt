@@ -499,8 +499,8 @@ class MainActivity : AppCompatActivity() {
             assessment
         )
         candidateTierViews[tokenAddress]?.forEach { view ->
-            view.text = tier.title + "\\n" + tier.explanation +
-                "\\nاین دسته‌بندی توصیه خرید نیست."
+            view.text = tier.title + "\n" + tier.explanation +
+                "\nاین دسته‌بندی توصیه خرید نیست."
             view.setTextColor(
                 when (tier) {
                     CandidateTier.REVIEW -> Color.rgb(80, 190, 145)
@@ -820,7 +820,7 @@ class MainActivity : AppCompatActivity() {
                                         if (generation == marketGeneration.get()) {
                                             securityStatusViews[tokenAddress]?.forEach { it.text = message }
                                             candidateTierViews[tokenAddress]?.forEach {
-                                                it.text = "سطح ۲ — نیازمند احتیاط\\nبررسی امنیتی دریافت نشد؛ وضعیت تأییدنشده است.\\nخرید همچنان مسدود است."
+                                                it.text = "سطح ۲ — نیازمند احتیاط\nبررسی امنیتی دریافت نشد؛ وضعیت تأییدنشده است.\nخرید همچنان مسدود است."
                                                 it.setTextColor(Color.rgb(255, 190, 90))
                                             }
                                         }
