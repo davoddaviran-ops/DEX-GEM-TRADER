@@ -490,8 +490,8 @@ class GoPlusSecurityServiceTest {
     @Test
     fun numericHolderCountIsRejectedAsMalformed() {
         val incomplete = response().replace(
-            "\\"holder_count\\":\\"1000\\"",
-            "\\"holder_count\\":1000"
+            "\"holder_count\":\"1000\"",
+            "\"holder_count\":1000"
         )
         val result = parseGoPlusAssessment(address, incomplete)
 
@@ -504,8 +504,8 @@ class GoPlusSecurityServiceTest {
     @Test
     fun numericHolderPercentageIsRejectedAsMalformed() {
         val incomplete = response().replaceFirst(
-            "\\"percent\\":\\"0.01\\"",
-            "\\"percent\\":0.01"
+            "\"percent\":\"0.01\"",
+            "\"percent\":0.01"
         )
         val result = parseGoPlusAssessment(address, incomplete)
 
@@ -513,7 +513,7 @@ class GoPlusSecurityServiceTest {
         assertNull(result.topHolderPercent)
         assertNull(result.topTenHolderPercent)
         assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
-        assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
+        assertTrue(result.reasons.contains("Valid holder percentages unavailable"))
     }
 
     private fun responseForCacheTest(token: String): String {
