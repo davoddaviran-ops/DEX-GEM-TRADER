@@ -22,6 +22,22 @@ data class DexScreenerCandidate(
     val source: String
 )
 
+internal fun validateDexScreenerEndpoint(endpoint: String) {
+    val url = URL(endpoint)
+    require(url.protocol.equals("https", ignoreCase = true)) {
+        "Only HTTPS endpoints are allowed"
+    }
+    require(url.host.equals("api.dexscreener.com", ignoreCase = true)) {
+        "Untrusted DEX Screener API host"
+    }
+    require(url.port == -1 || url.port == 443) {
+        "Untrusted DEX Screener API port"
+    }
+    require(url.userInfo == null && url.ref == null) {
+        "Invalid DEX Screener API URL authority or fragment"
+    }
+}
+
 class DexScreenerService {
 
     companion object {
@@ -36,9 +52,7 @@ class DexScreenerService {
     }
 
     private fun getArray(endpoint: String): JSONArray {
-        require(endpoint.startsWith("https://")) {
-            "Only HTTPS endpoints are allowed"
-        }
+        validateDexScreenerEndpoint(endpoint)
 
         for (attempt in 0..2) {
             val connection =
