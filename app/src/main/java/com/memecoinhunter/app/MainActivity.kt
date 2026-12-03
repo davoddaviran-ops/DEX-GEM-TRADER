@@ -56,6 +56,10 @@ class MainActivity : AppCompatActivity() {
     private var marketStatusView: TextView? = null
     private var marketMetaView: TextView? = null
     private var marketRefreshView: TextView? = null
+    private var signalStatusView: TextView? = null
+    private var signalListContainer: LinearLayout? = null
+    private var homeSignalsPreviewView: TextView? = null
+    private var lastCandidateCount: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +72,9 @@ class MainActivity : AppCompatActivity() {
         marketStatusView = findViewById(R.id.market_status)
         marketMetaView = findViewById(R.id.market_meta)
         marketRefreshView = findViewById(R.id.market_refresh_button)
+        signalStatusView = findViewById(R.id.signal_status)
+        signalListContainer = findViewById(R.id.signal_list_container)
+        homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -422,6 +429,95 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun renderSignals(scoredPools: List<ScoredPool>) {
+        val container = signalListContainer ?: return
+        container.removeAllViews()
+
+        val candidates = scoredPools
+            .filter { it.score != null }
+            .take(10)
+
+        lastCandidateCount = candidates.size
+        signalsView?.text = candidates.size.toString()
+        signalStatusView?.text =
+            "نامزدهای دارای امتیاز: ${candidates.size} از ${scoredPools.size} استخر"
+
+        homeSignalsPreviewView?.text = if (candidates.isEmpty()) {
+            "فعلاً نامزد دارای داده کافی برای امتیازدهی پیدا نشد."
+        } else {
+            "${candidates.size} نامزد بررسی بازار؛ این موارد سیگنال خرید نیستند."
+        }
+
+        if (candidates.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "در اسکن فعلی هیچ استخری حداقل شرایط داده و نقدینگی لازم برای امتیازدهی را نداشت. برای جزئیات، بخش بازار را بررسی کنید."
+                setTextColor(Color.rgb(184, 179, 167))
+                textSize = 13f
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                setBackgroundColor(Color.rgb(17, 23, 34))
+            }
+            container.addView(empty)
+            return
+        }
+
+        for (scored in candidates) {
+            val pool = scored.pool
+            val card = MaterialCardView(this).apply {
+                radius = dp(8).toFloat()
+                cardElevation = dp(2).toFloat()
+                setCardBackgroundColor(Color.rgb(17, 23, 34))
+                useCompatPadding = true
+                setContentPadding(dp(14), dp(14), dp(14), dp(14))
+            }
+
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            val details = TextView(this).apply {
+                val score = scored.score ?: 0
+                val priceChange = pool.priceChange1h?.let {
+                    String.format(Locale.US, "%.2f%%", it)
+                } ?: "نامشخص"
+                val traders = pool.uniqueTraders1h?.toString() ?: "نامشخص"
+                val buyers = pool.buyers1h?.toString() ?: "نامشخص"
+                val sellers = pool.sellers1h?.toString() ?: "نامشخص"
+                text = pool.name + " (" + pool.symbol + ")\n" +
+                    "وضعیت: نامزد بررسی بازار — نه سیگنال خرید\n" +
+                    "امتیاز حرکت بازار: " + score + " / 100\n" +
+                    "کامل بودن داده‌ها: " + scored.completeness + "%\n" +
+                    "نقدینگی: " + (pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
+                    "حجم یک‌ساعته: " + (pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
+                    "تغییر قیمت یک‌ساعته: " + priceChange + "\n" +
+                    "معامله‌گران یکتا: " + traders + " | خریدار: " + buyers + " | فروشنده: " + sellers + "\n" +
+                    "DEX: " + pool.dex
+                setTextColor(Color.rgb(245, 242, 234))
+                textSize = 13f
+                setLineSpacing(dp(4).toFloat(), 1f)
+            }
+            content.addView(details)
+
+            val security = TextView(this).apply {
+                text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
+                setTextColor(Color.rgb(255, 190, 90))
+                textSize = 12f
+                setPadding(0, dp(12), 0, 0)
+            }
+            content.addView(security)
+            securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
+                .add(security)
+
+            card.addView(content)
+            val params = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            params.bottomMargin = dp(12)
+            container.addView(card, params)
+        }
+    }
+
     private fun renderMarket(data: JSONObject) {
         val container = marketListContainer ?: return
         container.removeAllViews()
@@ -540,6 +636,7 @@ class MainActivity : AppCompatActivity() {
                     securityStatusViews.clear()
                     marketListContainer?.removeAllViews()
                     scoredPools.forEach { addLiveMarketCard(it) }
+                    renderSignals(scoredPools)
                     marketStatusView?.text =
                         (if (failedNetworks.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
                         pools.size + " استخر از " + successfulNetworks + " شبکه"
@@ -631,7 +728,7 @@ class MainActivity : AppCompatActivity() {
                     statusView?.text = "● اتصال برقرار است؛ اطلاعات دریافت شد"
                     poolView?.text = pools.toString()
                     approvedView?.text = "۰"
-                    signalsView?.text = "۰"
+                    signalsView?.text = lastCandidateCount.toString()
 
                     detailsView?.text =
                         "مجموع نقدینگی ثبت‌شده: " +
