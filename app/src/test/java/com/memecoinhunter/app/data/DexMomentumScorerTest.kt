@@ -150,6 +150,62 @@ class DexMomentumScorerTest {
     }
 
     @Test
+    fun futureDatedPoolBeyondAllowedSkewCannotReceiveScore() {
+        val futurePool = pool(
+            "FUTURE",
+            createdAt = Instant.now().plusSeconds(10 * 60L).toString()
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(futurePool))
+
+        assertNull(result.first().score)
+    }
+
+    @Test
+    fun malformedCalendarTimestampCannotReceiveScore() {
+        val malformed = pool(
+            "BAD_DATE",
+            createdAt = "2026-99-99T99:99:99Z"
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(malformed))
+
+        assertNull(result.first().score)
+    }
+
+    @Test
+    fun nonFiniteLiquidityAndVolumeAreNotCountedAsValidMetrics() {
+        val invalidMarketData = pool(
+            "NON_FINITE",
+            volume = Double.POSITIVE_INFINITY,
+            liquidity = Double.NaN
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(invalidMarketData))
+        val scored = result.first()
+
+        assertNull(scored.score)
+        assertNull(scored.componentScores["volume_1h"])
+        assertNull(scored.componentScores["liquidity"])
+        assertEquals(60, scored.completeness)
+    }
+
+    @Test
+    fun negativeUniqueTraderCountIsNotCountedAsValidMetric() {
+        val invalidTraderCount = pool(
+            "NEGATIVE_TRADERS",
+            traders = -1
+        )
+
+        val result = DexMomentumScorer().scoreAll(listOf(invalidTraderCount))
+        val scored = result.first()
+
+        assertNotNull(scored.score)
+        assertNull(scored.componentScores["unique_traders"])
+        assertEquals(80, scored.completeness)
+    }
+
+    @Test
     fun missingPoolCreationTimeCannotReceiveScore() {
         val unknownAge = pool("UNKNOWN_AGE", createdAt = "")
 
