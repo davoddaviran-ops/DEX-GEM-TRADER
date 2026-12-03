@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.github/workflows/unpack-source.yml'
+      - 'UNPACK_NOW.txt'
 
 permissions:
   contents: write
@@ -22,6 +23,7 @@ jobs:
           test -f DEX_GEM_TRADER_SOURCE.zip
           unzip -oq DEX_GEM_TRADER_SOURCE.zip -d .
           rm DEX_GEM_TRADER_SOURCE.zip
+          rm -f UNPACK_NOW.txt
 
       - name: Commit extracted project
         run: |
