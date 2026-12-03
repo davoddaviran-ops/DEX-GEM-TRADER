@@ -602,4 +602,29 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
     }
 
+
+    @Test
+    fun malformedApiCodeTypesAreRejected() {
+        for (code in listOf("true", "{}", "[]", "\"1\"")) {
+            try {
+                parseGoPlusAssessment(address, """{"code":$code,"result":{}}""")
+                fail("Malformed API code must be rejected: $code")
+            } catch (e: IllegalStateException) {
+                assertTrue(e.message!!.contains("not successful"))
+            }
+        }
+    }
+
+    @Test
+    fun trustedTokenAcceptsOnlyZeroOrOneIntegerValues() {
+        val valid = parseGoPlusAssessment(address, response())
+        assertEquals(1, valid.trustedToken)
+
+        for (raw in listOf("true", "{}", "[]", "\"1\"", "2", "-1", "1.5")) {
+            val malformed = response().replace("\"trusted_token\":1", "\"trusted_token\":$raw")
+            val result = parseGoPlusAssessment(address, malformed)
+            assertNull(result.trustedToken)
+            assertTrue(result.buyBlocked)
+        }
+    }
 }
