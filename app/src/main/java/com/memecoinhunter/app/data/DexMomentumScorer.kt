@@ -1,5 +1,7 @@
 package com.memecoinhunter.app.data
 
+import java.time.Duration
+import java.time.Instant
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -17,6 +19,8 @@ class DexMomentumScorer {
         private const val MIN_LIQUIDITY_USD = 5_000.0
         private const val MIN_VOLUME_1H_USD = 1_000.0
         private const val MIN_VALID_METRICS = 3
+        private const val MAX_POOL_AGE_SECONDS = 7 * 24 * 60 * 60L
+        private const val MAX_FUTURE_SKEW_SECONDS = 5 * 60L
     }
 
     private data class Metric(
@@ -25,6 +29,17 @@ class DexMomentumScorer {
         val value: (DexPool) -> Double?,
         val score: (Double) -> Int
     )
+
+    private fun isFreshPool(createdAt: String): Boolean {
+        val created = runCatching { Instant.parse(createdAt) }.getOrNull()
+            ?: return false
+        val ageSeconds = runCatching {
+            Duration.between(created, Instant.now()).seconds
+        }.getOrNull() ?: return false
+
+        return ageSeconds >= -MAX_FUTURE_SKEW_SECONDS &&
+            ageSeconds <= MAX_POOL_AGE_SECONDS
+    }
 
     private fun logarithmicScore(
         value: Double,
@@ -126,6 +141,7 @@ class DexMomentumScorer {
                 volume >= MIN_VOLUME_1H_USD
 
             val eligible =
+                isFreshPool(pool.createdAt) &&
                 hasMinimumMarketData &&
                 presentCount >= MIN_VALID_METRICS &&
                 totalWeight > 0
