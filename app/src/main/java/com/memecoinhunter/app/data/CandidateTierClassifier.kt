@@ -29,6 +29,13 @@ object CandidateTierClassifier {
 
             if (concentrationRisk || authorityRisk) return CandidateTier.HIGH_RISK
 
+            // These extensions can alter transfer behavior or impose fees.
+            // Their presence requires manual inspection, not a high-risk verdict.
+            val transferExtensionNeedsReview =
+                security.transferFeePresent == true ||
+                security.transferHookPresent == true
+            if (transferExtensionNeedsReview) return CandidateTier.CAUTION
+
             if (security.status != "PARTIAL CHECK ONLY — BUY BLOCKED") {
                 return CandidateTier.CAUTION
             }
