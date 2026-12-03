@@ -1,6 +1,7 @@
 name: Unpack DEX GEM TRADER source
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
