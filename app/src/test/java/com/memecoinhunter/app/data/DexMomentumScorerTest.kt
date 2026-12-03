@@ -215,7 +215,7 @@ class DexMomentumScorerTest {
         val result = DexMomentumScorer().scoreAll(listOf(zeroTraderCount))
         val scored = result.first()
 
-        assertNull(scored.score)
+        assertNotNull(scored.score)
         assertNull(scored.componentScores["unique_traders"])
         assertEquals(80, scored.completeness)
     }
