@@ -44,6 +44,10 @@ jobs:
         timeout-minutes: 15
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Run Android lint
+        timeout-minutes: 10
+        run: ./gradlew lintDebug --stacktrace
+
       - name: Build debug APK
         timeout-minutes: 10
         run: ./gradlew assembleDebug --stacktrace
