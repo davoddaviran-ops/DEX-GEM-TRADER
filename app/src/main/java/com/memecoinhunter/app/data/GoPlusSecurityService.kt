@@ -213,7 +213,8 @@ internal fun parseGoPlusAssessment(
 }
 
 class GoPlusSecurityService(
-    private val responseProvider: ((String) -> String)? = null
+    private val responseProvider: ((String) -> String)? = null,
+    private val connectionProvider: ((URL) -> HttpURLConnection)? = null
 ) {
 
     private data class CacheEntry(
@@ -253,7 +254,9 @@ class GoPlusSecurityService(
                 lastRequestAt = System.currentTimeMillis()
                 val endpoint =
                     "https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses=$tokenAddress"
-                val connection = URL(endpoint).openConnection() as HttpURLConnection
+                val url = URL(endpoint)
+                val connection = connectionProvider?.invoke(url)
+                    ?: (url.openConnection() as HttpURLConnection)
 
                 try {
                     connection.requestMethod = "GET"
@@ -262,8 +265,9 @@ class GoPlusSecurityService(
                     connection.setRequestProperty("Accept", "application/json")
                     connection.setRequestProperty("User-Agent", "DEX-GEM-TRADER/1.3")
 
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                        throw IllegalStateException("GoPlus HTTP ${connection.responseCode}")
+                    val responseCode = connection.responseCode
+                    if (responseCode != HttpURLConnection.HTTP_OK) {
+                        throw IllegalStateException("GoPlus HTTP $responseCode")
                     }
 
                     connection.inputStream.bufferedReader().use { it.readText() }
