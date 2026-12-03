@@ -486,6 +486,36 @@ class GoPlusSecurityServiceTest {
         assertTrue(result.reasons.contains("Mint status unavailable"))
     }
 
+
+    @Test
+    fun numericHolderCountIsRejectedAsMalformed() {
+        val incomplete = response().replace(
+            "\"holder_count\":\"1000\"",
+            "\"holder_count\":1000"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.holderCount)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Valid holder count unavailable"))
+    }
+
+    @Test
+    fun numericHolderPercentageIsRejectedAsMalformed() {
+        val incomplete = response().replaceFirst(
+            "\"percent\":\"0.01\"",
+            "\"percent\":0.01"
+        )
+        val result = parseGoPlusAssessment(address, incomplete)
+
+        assertTrue(result.buyBlocked)
+        assertNull(result.topHolderPercent)
+        assertNull(result.topTenHolderPercent)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.contains("Top-ten holder concentration unavailable"))
+    }
+
     private fun responseForCacheTest(token: String): String {
         val holders = (1..10).joinToString(",") { """{"percent":"0.01"}""" }
         return """
