@@ -39,4 +39,26 @@ class BoundedHttpResponseTest {
             assertTrue(expected.message!!.contains("Invalid"))
         }
     }
+
+    @Test
+    fun rejectsMalformedUtf8Bytes() {
+        val malformed = byteArrayOf(0xC3.toByte(), 0x28)
+        try {
+            ByteArrayInputStream(malformed).readUtf8Limited(32)
+            throw AssertionError("Malformed UTF-8 must be rejected")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message!!.contains("valid UTF-8"))
+        }
+    }
+
+    @Test
+    fun rejectsTruncatedUtf8Sequence() {
+        val truncated = byteArrayOf(0xE2.toByte(), 0x82.toByte())
+        try {
+            ByteArrayInputStream(truncated).readUtf8Limited(32)
+            throw AssertionError("Truncated UTF-8 must be rejected")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message!!.contains("valid UTF-8"))
+        }
+    }
 }
