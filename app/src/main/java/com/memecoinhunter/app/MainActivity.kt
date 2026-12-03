@@ -408,24 +408,78 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSecurityStatus(assessment: TokenSecurityAssessment) {
+        val highTopHolder = assessment.topHolderPercent?.let { it >= 20.0 } == true
+        val highTopTen = assessment.topTenHolderPercent?.let { it >= 50.0 } == true
+        val hasConcentrationWarning = highTopHolder || highTopTen
         val details = mutableListOf<String>()
-        details.add("GoPlus: " + assessment.status)
-        details.add("Holder count: " + (assessment.holderCount?.toString() ?: "نامشخص"))
-        details.add("Top holder: " + (assessment.topHolderPercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"))
-        details.add("Top 10 holders: " + (assessment.topTenHolderPercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"))
-        if (assessment.reasons.isNotEmpty()) {
-            details.add("Risk / missing data:")
-            details.addAll(assessment.reasons)
+
+        details.add(
+            if (assessment.status.startsWith("PARTIAL")) {
+                "وضعیت بررسی: بررسی اولیه و ناقص؛ خرید همچنان مسدود"
+            } else {
+                "وضعیت بررسی: تأیید امنیت دریافت نشد؛ خرید مسدود"
+            }
+        )
+        details.add("تعداد هولدرها: " + (assessment.holderCount?.toString() ?: "نامشخص"))
+
+        val topHolderText = assessment.topHolderPercent?.let {
+            String.format(Locale.US, "%.2f%%", it)
+        } ?: "نامشخص"
+        val topTenText = assessment.topTenHolderPercent?.let {
+            String.format(Locale.US, "%.2f%%", it)
+        } ?: "نامشخص"
+
+        details.add(
+            (if (highTopHolder) "⚠ تمرکز هولدر اول: " else "سهم هولدر اول: ") +
+                topHolderText + if (highTopHolder) " — بالاتر از حد احتیاطی ۲۰٪" else ""
+        )
+        details.add(
+            (if (highTopTen) "⚠ تمرکز ۱۰ هولدر اول: " else "سهم ۱۰ هولدر اول: ") +
+                topTenText + if (highTopTen) " — بالاتر از حد احتیاطی ۵۰٪" else ""
+        )
+
+        val translations = listOf(
+            "Top holder concentration is high (20% or more) — manual review required" to "تمرکز مالکیت هولدر اول بالاست؛ بررسی دستی لازم است.",
+            "Top-ten holder concentration is high (50% or more) — manual review required" to "تمرکز مالکیت ۱۰ هولدر اول بالاست؛ بررسی دستی لازم است.",
+            "Mint authority risk" to "اختیار ایجاد توکن فعال است؛ ریسک افزایش عرضه.",
+            "Freeze authority risk" to "اختیار مسدودسازی توکن فعال است.",
+            "Token account closable risk" to "امکان بستن حساب توکن گزارش شده است.",
+            "Token is non-transferable" to "انتقال این توکن محدود یا غیرفعال است.",
+            "Metadata can be changed — review required" to "اطلاعات توکن قابل تغییر است؛ بررسی دستی لازم است.",
+            "Default token account state is frozen" to "وضعیت پیش‌فرض حساب توکن منجمد گزارش شده است.",
+            "Balance mutable authority is enabled" to "اختیار تغییر موجودی فعال گزارش شده است.",
+            "Default account state can be upgraded" to "وضعیت پیش‌فرض حساب قابل تغییر است.",
+            "Transfer fee configuration reported — inspect details" to "کارمزد انتقال گزارش شده؛ جزئیات باید بررسی شود.",
+            "Transfer fee configuration can be upgraded" to "تنظیمات کارمزد انتقال قابل تغییر است.",
+            "Transfer hook present — behavior requires inspection" to "کد/قابلیت جانبی انتقال وجود دارد؛ رفتار آن باید بررسی شود.",
+            "Transfer hook can be upgraded" to "قابلیت جانبی انتقال قابل ارتقا است.",
+            "Mint status unavailable" to "وضعیت اختیار ایجاد توکن در دسترس نیست.",
+            "Freeze status unavailable" to "وضعیت اختیار مسدودسازی در دسترس نیست.",
+            "Closable status unavailable" to "وضعیت امکان بستن حساب در دسترس نیست.",
+            "Transfer status unavailable" to "وضعیت قابلیت انتقال در دسترس نیست.",
+            "Default account state unavailable" to "وضعیت پیش‌فرض حساب در دسترس نیست.",
+            "Balance mutable authority unavailable" to "وضعیت اختیار تغییر موجودی در دسترس نیست.",
+            "Valid holder count unavailable" to "تعداد معتبر هولدرها دریافت نشد.",
+            "Holder distribution unavailable" to "اطلاعات توزیع هولدرها دریافت نشد.",
+            "Top-ten holder concentration unavailable" to "اطلاعات سهم ۱۰ هولدر اول کامل نیست.",
+            "Transfer fee details unavailable" to "جزئیات کارمزد انتقال در دسترس نیست."
+        )
+        val translatedReasons = assessment.reasons.map { reason ->
+            translations.firstOrNull { it.first == reason }?.second ?: "نیازمند بررسی: $reason"
         }
-        details.add("BUY: BLOCKED — بررسی اولیه به معنی تأیید امنیت نیست")
-        if (assessment.diagnosticFields.isNotEmpty()) {
-            details.add("GoPlus fields:")
-            details.addAll(assessment.diagnosticFields)
+        if (translatedReasons.isNotEmpty()) {
+            details.add("موارد هشدار / اطلاعات ناقص:")
+            details.addAll(translatedReasons)
         }
 
+        details.add("خرید: کاملاً مسدود است؛ این بررسی اولیه تأیید امنیت یا توصیه خرید نیست.")
         val message = details.joinToString("\n")
         securityStatusViews[assessment.tokenAddress]?.forEach { view ->
             view.text = message
+            view.setTextColor(
+                if (hasConcentrationWarning) Color.rgb(255, 120, 100)
+                else Color.rgb(255, 190, 90)
+            )
         }
     }
 
