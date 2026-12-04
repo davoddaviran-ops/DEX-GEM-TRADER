@@ -1439,10 +1439,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun fetchData() {
         statusView?.text = "در حال اتصال به منبع داده زنده..."
-        refreshView?.text = "در حال دریافت اطلاعات..."
+        refreshView?.text = "در حال اجرای اسکن..."
         showPoolMessage("در حال دریافت فهرست زنده استخرها...")
         refreshMarketOnly()
-        refreshView?.text = "به‌روزرسانی اطلاعات"
+        refreshView?.text = "▶  اجرای اسکن هوشمند"
     }
 
     private fun showMoreMenu() {
@@ -1475,7 +1475,7 @@ class MainActivity : AppCompatActivity() {
         val iconIds = intArrayOf(R.id.nav_home_icon, R.id.nav_market_icon, R.id.nav_pools_icon, R.id.nav_signals_icon)
         val labelIds = intArrayOf(R.id.nav_home_label, R.id.nav_market_label, R.id.nav_pools_label, R.id.nav_signals_label)
         for (i in navIds.indices) {
-            findViewById<TextView>(iconIds[i])?.setTextColor(Color.parseColor("#929CA5"))
+            findViewById<TextView>(iconIds[i])?.setTextColor(Color.parseColor("#7D8B9D"))
             findViewById<TextView>(labelIds[i])?.setTextColor(Color.parseColor("#929CA5"))
             findViewById<View>(navIds[i])?.background = null
         }
