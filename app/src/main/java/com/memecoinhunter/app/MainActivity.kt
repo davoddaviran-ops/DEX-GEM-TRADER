@@ -24,6 +24,12 @@ import com.memecoinhunter.app.data.GoPlusSecurityService
 import com.memecoinhunter.app.data.TokenSecurityAssessment
 import com.memecoinhunter.app.data.CandidateTier
 import com.memecoinhunter.app.data.CandidateTierClassifier
+import com.memecoinhunter.app.data.MarketFilterConfig
+import com.memecoinhunter.app.data.MarketSortOrder
+import com.memecoinhunter.app.data.MarketPoolFilter
+import com.memecoinhunter.app.data.MarketSnapshot
+import com.memecoinhunter.app.data.MarketAlert
+import com.memecoinhunter.app.data.MarketAlertEngine
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -78,7 +84,15 @@ class MainActivity : AppCompatActivity() {
     private var signalRefreshView: TextView? = null
     private var signalListContainer: LinearLayout? = null
     private var homeSignalsPreviewView: TextView? = null
+    private var homeDashboardView: TextView? = null
+    private var homeAlertsPreviewView: TextView? = null
     private var lastCandidateCount: Int = 0
+    private var latestScoredPools: List<ScoredPool> = emptyList()
+    private var marketSortOrder = MarketSortOrder.SCORE
+    private var minScoreFilter: Int? = null
+    private var minLiquidityFilter: Double? = null
+    private var minVolumeFilter: Double? = null
+    private var maxAgeHoursFilter: Double? = null
     private val watchedTokens = mutableSetOf<String>()
     private var watchlistOnly = false
 
@@ -97,6 +111,8 @@ class MainActivity : AppCompatActivity() {
         signalRefreshView = findViewById(R.id.signal_refresh_button)
         signalListContainer = findViewById(R.id.signal_list_container)
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
+        homeDashboardView = findViewById(R.id.home_market_dashboard)
+        homeAlertsPreviewView = findViewById(R.id.home_alerts_preview)
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
@@ -203,28 +219,188 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.rgb(214, 173, 85))
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(10), dp(12), dp(10), dp(12))
+            setPadding(dp(10), dp(12), dp(10), dp(8))
             isClickable = true
             setOnClickListener {
                 watchlistOnly = !watchlistOnly
-                text = if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
                 applyMarketWatchlistFilter()
             }
         }
         container.addView(filter, 0)
+
+        val controls = LinearLayout(this).apply {
+            tag = "market_filter_controls"
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        firstRow.addView(createMarketFilterChip("مرتب‌سازی: امتیاز") {
+            marketSortOrder = when (marketSortOrder) {
+                MarketSortOrder.SCORE -> MarketSortOrder.LIQUIDITY
+                MarketSortOrder.LIQUIDITY -> MarketSortOrder.VOLUME
+                MarketSortOrder.VOLUME -> MarketSortOrder.NEWEST
+                MarketSortOrder.NEWEST -> MarketSortOrder.SCORE
+            }
+            renderFilteredMarketCards()
+        }, weightedFilterParams())
+        firstRow.addView(createMarketFilterChip("حداقل امتیاز: ${minScoreFilter ?: "همه"}") {
+            minScoreFilter = nextFilterValue(minScoreFilter, listOf(null, 40, 60, 75))
+            renderFilteredMarketCards()
+        }, weightedFilterParams())
+        firstRow.addView(createMarketFilterChip("نقدینگی: ${minLiquidityFilter?.let { "$" + it.toLong() } ?: "همه"}") {
+            minLiquidityFilter = nextFilterValue(minLiquidityFilter, listOf(null, 5_000.0, 10_000.0, 25_000.0))
+            renderFilteredMarketCards()
+        }, weightedFilterParams())
+        secondRow.addView(createMarketFilterChip("حجم ۱س: ${minVolumeFilter?.let { "$" + it.toLong() } ?: "همه"}") {
+            minVolumeFilter = nextFilterValue(minVolumeFilter, listOf(null, 1_000.0, 5_000.0, 10_000.0))
+            renderFilteredMarketCards()
+        }, weightedFilterParams())
+        secondRow.addView(createMarketFilterChip("سن استخر: ${maxAgeHoursFilter?.let { "≤ ${it.toInt()}ساعت" } ?: "همه"}") {
+            maxAgeHoursFilter = nextFilterValue(maxAgeHoursFilter, listOf(null, 24.0, 72.0, 168.0))
+            renderFilteredMarketCards()
+        }, weightedFilterParams())
+        controls.addView(firstRow)
+        controls.addView(secondRow)
+        container.addView(controls, 1)
+    }
+
+    private fun weightedFilterParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(4)
+            bottomMargin = dp(5)
+        }
+
+    private fun createMarketFilterChip(label: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            tag = "market_filter_chip"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(3), dp(9), dp(3), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(28, 35, 47))
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), Color.rgb(65, 73, 84))
+            }
+            isClickable = true
+            setOnClickListener { action() }
+        }
+
+    private fun <T> nextFilterValue(current: T?, values: List<T?>): T? {
+        val index = values.indexOf(current)
+        return values[(index + 1).mod(values.size)]
+    }
+
+    private fun renderFilteredMarketCards() {
+        val container = marketListContainer ?: return
+        for (index in container.childCount - 1 downTo 0) {
+            val child = container.getChildAt(index)
+            if (child.tag != "market_watchlist_filter" &&
+                child.tag != "market_filter_controls"
+            ) {
+                container.removeViewAt(index)
+            }
+        }
+        val config = MarketFilterConfig(
+            minScore = minScoreFilter,
+            minLiquidityUsd = minLiquidityFilter,
+            minVolume1hUsd = minVolumeFilter,
+            maxAgeHours = maxAgeHoursFilter,
+            sortOrder = marketSortOrder
+        )
+        val filtered = MarketPoolFilter.apply(latestScoredPools, config)
+        filtered.forEach { addLiveMarketCard(it) }
+        applyMarketWatchlistFilter()
+        marketStatusView?.text =
+            "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
     }
 
     private fun applyMarketWatchlistFilter() {
         val container = marketListContainer ?: return
         for (index in 0 until container.childCount) {
             val child = container.getChildAt(index)
-            if (child.tag == "market_watchlist_filter") continue
+            if (child.tag == "market_watchlist_filter" ||
+                child.tag == "market_filter_controls"
+            ) continue
             val tokenAddress = child.tag as? String
             child.visibility = if (!watchlistOnly ||
                 (tokenAddress != null && watchedTokens.contains(tokenAddress))) View.VISIBLE else View.GONE
         }
         container.findViewWithTag<TextView>("market_watchlist_filter")?.text =
             if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
+    }
+
+    private fun loadMarketSnapshots(): Map<String, MarketSnapshot> {
+        val raw = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+            .getString("snapshots", null) ?: return emptyMap()
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
+        val result = mutableMapOf<String, MarketSnapshot>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val token = item.optString("token")
+            if (token.isBlank()) continue
+            fun number(key: String): Double? =
+                if (!item.has(key) || item.isNull(key)) null
+                else item.optDouble(key).takeIf { it.isFinite() }
+            val score = if (!item.has("score") || item.isNull("score")) null else item.optInt("score")
+            result[token] = MarketSnapshot(
+                tokenAddress = token,
+                name = item.optString("name", "Unknown"),
+                score = score,
+                liquidityUsd = number("liquidity"),
+                volume1hUsd = number("volume"),
+                priceChange1h = number("change")
+            )
+        }
+        return result
+    }
+
+    private fun saveMarketSnapshots(snapshots: Map<String, MarketSnapshot>) {
+        val array = JSONArray()
+        snapshots.values.forEach { snapshot ->
+            val item = JSONObject()
+                .put("token", snapshot.tokenAddress)
+                .put("name", snapshot.name)
+            snapshot.score?.let { item.put("score", it) } ?: item.put("score", JSONObject.NULL)
+            snapshot.liquidityUsd?.let { item.put("liquidity", it) } ?: item.put("liquidity", JSONObject.NULL)
+            snapshot.volume1hUsd?.let { item.put("volume", it) } ?: item.put("volume", JSONObject.NULL)
+            snapshot.priceChange1h?.let { item.put("change", it) } ?: item.put("change", JSONObject.NULL)
+            array.put(item)
+        }
+        getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+            .edit().putString("snapshots", array.toString()).apply()
+    }
+
+    private fun persistAndRenderAlerts(alerts: List<MarketAlert>) {
+        val prefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+        val history = prefs.getString("alert_history", "")
+            .orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
+        if (alerts.isNotEmpty()) {
+            val timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            alerts.forEach { alert ->
+                history.add("$timestamp • ${alert.tokenName}: ${alert.title} — ${alert.detail}")
+            }
+            prefs.edit().putString("alert_history", history.takeLast(12).joinToString("\n")).apply()
+        }
+        val visible = history.takeLast(4).asReversed()
+        homeAlertsPreviewView?.text = if (visible.isEmpty()) {
+            "هنوز هشداری ثبت نشده است؛ هشدارها پس از مقایسهٔ دو اسکن معتبر ایجاد می‌شوند."
+        } else visible.joinToString("\n")
+    }
+
+    private fun updateHomeDashboard(scoredPools: List<ScoredPool>, alerts: List<MarketAlert>) {
+        val scored = scoredPools.filter { it.score != null }
+        val top = scored.firstOrNull()
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        homeDashboardView?.text =
+            "آخرین اسکن: $timestamp\n" +
+            "استخرهای دریافت‌شده: ${scoredPools.size} | نامزدهای امتیازدار: ${scored.size}\n" +
+            "توکن‌های واچ‌لیست: ${watchedTokens.size} | هشدارهای تازه: ${alerts.size}\n" +
+            "برترین امتیاز فعلی: ${top?.let { it.pool.name + " — " + it.score + "/100" } ?: "نامشخص"}\n" +
+            "وضعیت خرید: NOT VERIFIED — BLOCK BUY"
     }
 
     private fun showPoolMessage(message: String) {
@@ -948,22 +1124,25 @@ class MainActivity : AppCompatActivity() {
                 if (pools.isEmpty()) throw IllegalStateException("No network returned pools")
 
                 val scoredPools = DexMomentumScorer().scoreAll(pools)
+                val previousSnapshots = loadMarketSnapshots()
+                val marketAlerts = MarketAlertEngine.evaluate(previousSnapshots, scoredPools)
+                saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
 
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
+                    latestScoredPools = scoredPools
                     securityStatusViews.clear()
                     securityRetryViews.clear()
                     securityReportViews.clear()
                     marketListContainer?.removeAllViews()
                     addMarketWatchlistFilter()
+                    renderFilteredMarketCards()
                     poolListContainer?.removeAllViews()
-                    scoredPools.forEach {
-                        addLiveMarketCard(it)
-                        addLivePoolCard(it)
-                    }
-                    applyMarketWatchlistFilter()
+                    scoredPools.forEach { addLivePoolCard(it) }
                     poolView?.text = pools.size.toString()
                     statusView?.text = "● اتصال زنده بازار برقرار است"
+                    persistAndRenderAlerts(marketAlerts)
+                    updateHomeDashboard(scoredPools, marketAlerts)
                     renderSignals(scoredPools)
                     marketStatusView?.text =
                         (if (failedNetworks.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
