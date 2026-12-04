@@ -77,6 +77,9 @@ class DexPoolParser {
             if (!validAddress(poolAddress)) continue
 
             val poolId = pool.optString("id")
+            // The pool resource ID must identify the same Solana pool as its address field.
+            if (poolId != "solana_$poolAddress") continue
+
             val networkFromId = poolId.substringBefore("_")
             val network = relationships
                 .optJSONObject("network")
