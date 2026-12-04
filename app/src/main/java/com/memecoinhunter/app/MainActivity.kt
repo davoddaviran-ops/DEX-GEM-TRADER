@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private var homeSignalsPreviewView: TextView? = null
     private var homeDashboardView: TextView? = null
     private var homeAlertsPreviewView: TextView? = null
+    private var homeScannerStatusView: TextView? = null
     private var toolPageContent: LinearLayout? = null
     private var activeToolPage: String = "growth"
     private var lastCandidateCount: Int = 0
@@ -142,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
         homeDashboardView = findViewById(R.id.home_market_dashboard)
         homeAlertsPreviewView = findViewById(R.id.home_alerts_preview)
+        homeScannerStatusView = findViewById(R.id.home_scanner_status)
         toolPageContent = findViewById(R.id.tool_page_content)
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
@@ -587,6 +589,13 @@ class MainActivity : AppCompatActivity() {
             "توکن‌های واچ‌لیست: ${watchedTokens.size} | هشدارهای تازه: ${alerts.size}\n" +
             "برترین امتیاز فعلی: ${top?.let { it.pool.name + " — " + it.score + "/100" } ?: "نامشخص"}\n" +
             "وضعیت خرید: NOT VERIFIED — BLOCK BUY"
+        homeScannerStatusView?.text =
+            "● اسکن زنده بازار فعال است\n" +
+            "آخرین دریافت: $timestamp\n" +
+            "منبع داده: GeckoTerminal و DexScreener\n" +
+            "نامزدهای قابل بررسی: ${scored.size} از ${scoredPools.size} استخر\n" +
+            "رتبه نخست فعلی: ${top?.let { it.pool.name + " (" + it.pool.symbol + ") — " + it.score + "/100" } ?: "هنوز مشخص نیست"}\n" +
+            "این رتبه‌بندی فقط غربال اولیه بازار است؛ تأیید رشد پایدار یا امنیت نیست."
     }
 
     private fun showPoolMessage(message: String) {
@@ -1266,6 +1275,9 @@ class MainActivity : AppCompatActivity() {
         marketMetaView?.text =
             "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
+        homeScannerStatusView?.text =
+            "● دریافت تازه ناموفق بود\n" +
+            "داده‌های قبلی به‌عنوان اطلاعات زنده نمایش داده نمی‌شوند. اتصال اینترنت را بررسی و دوباره اسکن کنید."
     }
 
     private fun postUi(action: () -> Unit) {
@@ -1359,6 +1371,7 @@ class MainActivity : AppCompatActivity() {
                     persistAndRenderAlerts(marketAlerts)
                     updateHomeDashboard(scoredPools, marketAlerts)
                     renderSignals(scoredPools)
+                    if (activeToolPage == "scanner") renderToolPage("scanner")
                     marketStatusView?.text =
                         (if (failedSources.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
                         pools.size + " استخر از " + successfulSources.size + " منبع"
@@ -1424,6 +1437,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMoreMenu() {
         val options = arrayOf(
+            "اسکنر هوشمند",
             "رشد بازار",
             "تحلیل هوشمند",
             "امنیت توکن‌ها",
@@ -1431,7 +1445,7 @@ class MainActivity : AppCompatActivity() {
             "گزارش روزانه",
             "تنظیمات پایش"
         )
-        val pages = arrayOf("growth", "analysis", "security", "alerts", "daily", "settings")
+        val pages = arrayOf("scanner", "growth", "analysis", "security", "alerts", "daily", "settings")
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("ابزارهای حرفه‌ای")
             .setItems(options) { _, which -> openToolPage(pages[which]) }
@@ -1491,6 +1505,7 @@ class MainActivity : AppCompatActivity() {
         val root = toolPageContent ?: return
         root.removeAllViews()
         val title = when (page) {
+            "scanner" -> "اسکنر هوشمند"
             "growth" -> "رشد بازار"
             "analysis" -> "تحلیل هوشمند"
             "security" -> "امنیت توکن‌ها"
@@ -1504,6 +1519,45 @@ class MainActivity : AppCompatActivity() {
         root.getChildAt(root.childCount - 1).setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
 
         when (page) {
+            "scanner" -> {
+                val candidates = latestScoredPools.filter { it.score != null }
+                    .sortedWith(compareByDescending<ScoredPool> { it.score ?: -1 }.thenByDescending { it.completeness })
+                addToolCard("وضعیت موتور اسکن", "شبکه: Solana\\nاستخرهای آخرین دریافت: ${latestScoredPools.size}\\nنامزدهای دارای امتیاز: ${candidates.size}\\nموارد فاقد داده کافی: ${latestScoredPools.size - candidates.size}\\nواچ‌لیست: ${watchedTokens.size} آدرس\\nوضعیت معامله: NOT VERIFIED — BLOCK BUY")
+                val refresh = TextView(this).apply {
+                    text = "↻  اسکن دوباره بازار"
+                    textSize = 13f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.rgb(17, 23, 34))
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(12), dp(14), dp(12), dp(14))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(214, 173, 85))
+                        cornerRadius = dp(9).toFloat()
+                    }
+                    setOnClickListener { refreshMarketOnly() }
+                }
+                root.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(12)
+                })
+                addToolCard("روش غربال", "امتیاز فقط از معیارهای دارای داده معتبر محاسبه می‌شود. استخرهای فاقد حداقل نقدینگی، حجم یا تازگی لازم امتیاز واجد شرایط نمی‌گیرند. رتبه بالا به معنی رشد پایدار یا امنیت توکن نیست.")
+                if (candidates.isEmpty()) {
+                    addToolCard("در انتظار نامزد معتبر", "پس از دریافت داده کافی از منابع بازار، نامزدهای واجد شرایط در این بخش نمایش داده می‌شوند.")
+                } else {
+                    candidates.take(20).forEachIndexed { index, item ->
+                        val p = item.pool
+                        addToolCard(
+                            "${index + 1}. ${p.name} (${p.symbol})  •  ${item.score}/100",
+                            "نقدینگی: ${p.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"}\\n" +
+                                "حجم ۱س: ${p.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"}\\n" +
+                                "تغییر قیمت ۱س: ${p.priceChange1h?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"}\\n" +
+                                "کامل بودن داده: ${item.completeness}٪\\n" +
+                                "واچ‌لیست: ${if (watchedTokens.contains(p.tokenAddress)) "فعال" else "غیرفعال"}\\n" +
+                                "وضعیت امنیت: NOT VERIFIED — BLOCK BUY\\n" +
+                                "آدرس توکن: ${p.tokenAddress}"
+                        )
+                    }
+                }
+            }
             "growth" -> {
                 val candidates = latestScoredPools.filter { it.score != null }
                     .sortedWith(compareByDescending<ScoredPool> { it.score ?: -1 }.thenByDescending { it.completeness })
