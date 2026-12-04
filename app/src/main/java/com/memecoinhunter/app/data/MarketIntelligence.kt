@@ -50,7 +50,7 @@ object MarketPoolFilter {
 
     private fun poolAgeHours(createdAt: String, nowMillis: Long): Double? {
         val match = Regex(
-            """^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d+))?Z$"""
+            """^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$"""
         ).matchEntire(createdAt) ?: return null
         val fraction = match.groupValues[2].padEnd(3, '0').take(3)
         val normalized = match.groupValues[1] + "." + fraction + "Z"
