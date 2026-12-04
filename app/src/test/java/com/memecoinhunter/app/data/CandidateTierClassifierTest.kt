@@ -6,8 +6,8 @@ import org.junit.Test
 class CandidateTierClassifierTest {
 
     @Test
-    fun highScoreAndCompleteDataAreReviewOnly() {
-        assertEquals(CandidateTier.REVIEW, CandidateTierClassifier.classify(82, 100))
+    fun highMarketScoreWithoutSecurityAssessmentRemainsCaution() {
+        assertEquals(CandidateTier.CAUTION, CandidateTierClassifier.classify(82, 100))
     }
 
     @Test
@@ -73,9 +73,7 @@ class CandidateTierClassifierTest {
     fun highTopHolderConcentrationOverridesMarketScore() {
         assertEquals(
             CandidateTier.HIGH_RISK,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(topHolderPercent = 20.0)
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(topHolderPercent = 20.0))
         )
     }
 
@@ -83,9 +81,7 @@ class CandidateTierClassifierTest {
     fun highTopTenConcentrationOverridesMarketScore() {
         assertEquals(
             CandidateTier.HIGH_RISK,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(topTenHolderPercent = 50.0)
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(topTenHolderPercent = 50.0))
         )
     }
 
@@ -93,9 +89,7 @@ class CandidateTierClassifierTest {
     fun activeMintAuthorityOverridesMarketScore() {
         assertEquals(
             CandidateTier.HIGH_RISK,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(mintable = true)
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(mintable = true))
         )
     }
 
@@ -103,9 +97,7 @@ class CandidateTierClassifierTest {
     fun frozenDefaultAccountStateOverridesMarketScore() {
         assertEquals(
             CandidateTier.HIGH_RISK,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(defaultAccountState = "2")
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(defaultAccountState = "2"))
         )
     }
 
@@ -113,9 +105,7 @@ class CandidateTierClassifierTest {
     fun transferFeePresenceRequiresManualCautionEvenWithHighScore() {
         assertEquals(
             CandidateTier.CAUTION,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(transferFeePresent = true)
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(transferFeePresent = true))
         )
     }
 
@@ -123,9 +113,7 @@ class CandidateTierClassifierTest {
     fun transferHookPresenceRequiresManualCautionEvenWithHighScore() {
         assertEquals(
             CandidateTier.CAUTION,
-            CandidateTierClassifier.classify(
-                95, 100, assessment(transferHookPresent = true)
-            )
+            CandidateTierClassifier.classify(95, 100, assessment(transferHookPresent = true))
         )
     }
 
@@ -134,17 +122,11 @@ class CandidateTierClassifierTest {
         val result = assessment()
         assertEquals("PARTIAL CHECK ONLY — BUY BLOCKED", result.status)
         assertEquals(true, result.buyBlocked)
-        assertEquals(
-            CandidateTier.REVIEW,
-            CandidateTierClassifier.classify(82, 100, result)
-        )
+        assertEquals(CandidateTier.REVIEW, CandidateTierClassifier.classify(82, 100, result))
     }
 
     @Test
     fun incompleteMarketDataIsHighRiskEvenWithStrongScore() {
-        assertEquals(
-            CandidateTier.HIGH_RISK,
-            CandidateTierClassifier.classify(95, 59)
-        )
+        assertEquals(CandidateTier.HIGH_RISK, CandidateTierClassifier.classify(95, 59))
     }
 }
