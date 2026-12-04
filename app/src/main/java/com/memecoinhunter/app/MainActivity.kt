@@ -1267,13 +1267,14 @@ class MainActivity : AppCompatActivity() {
             "منبع: $source\nزمان دریافت: $fetchedAt\nرکوردهای نامعتبر: $invalid\nامتیازها فقط معیار مقدماتی بازار هستند و سیگنال خرید یا تأیید امنیت نیستند."
     }
 
-    private fun showMarketError() {
+    private fun showMarketError(reason: String) {
         marketListContainer?.removeAllViews()
         showPoolMessage("دریافت داده زنده استخرها ناموفق بود؛ دوباره تلاش کنید.")
         marketStatusView?.text =
             "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
         marketMetaView?.text =
-            "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
+            "جزئیات خطا: " + reason.replace(Regex("[\\r\\n\\t]+"), " ").take(240) +
+            "\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
         homeScannerStatusView?.text =
             "● دریافت تازه ناموفق بود\n" +
@@ -1307,6 +1308,8 @@ class MainActivity : AppCompatActivity() {
                 val allPools = mutableListOf<DexPool>()
                 val successfulSources = mutableListOf<String>()
                 val failedSources = mutableListOf<String>()
+                var geckoPoolCount = 0
+                var dexScreenerPoolCount = 0
 
                 // GeckoTerminal supplies newly created Solana pools.
                 try {
@@ -1314,7 +1317,9 @@ class MainActivity : AppCompatActivity() {
                         "https://api.geckoterminal.com/api/v2/networks/solana/new_pools" +
                             "?include=base_token,quote_token,dex"
                     val json = DexMarketService().getJson(endpoint)
-                    allPools.addAll(parser.parse(json))
+                    val sourcePools = parser.parse(json)
+                    geckoPoolCount = sourcePools.size
+                    allPools.addAll(sourcePools)
                     successfulSources.add("GeckoTerminal")
                 } catch (e: Exception) {
                     failedSources.add(
@@ -1326,6 +1331,7 @@ class MainActivity : AppCompatActivity() {
                 // A failure here must not discard valid GeckoTerminal results.
                 try {
                     val dexScreenerPools = DexScreenerService().fetchSolanaPools(maxTokens = 30)
+                    dexScreenerPoolCount = dexScreenerPools.size
                     allPools.addAll(dexScreenerPools)
                     successfulSources.add("DEX Screener")
                 } catch (e: Exception) {
@@ -1339,8 +1345,9 @@ class MainActivity : AppCompatActivity() {
                 val pools = allPools.distinctBy { it.network + ":" + it.address }
                 if (pools.isEmpty()) {
                     throw IllegalStateException(
-                        "No market pools returned by any source: " +
-                            failedSources.joinToString(" | ")
+                        "No market pools returned. GeckoTerminal=$geckoPoolCount, " +
+                            "DEX Screener=$dexScreenerPoolCount. " +
+                            failedSources.joinToString(" | ").ifBlank { "Both sources returned no usable pools." }
                     )
                 }
 
@@ -1374,10 +1381,13 @@ class MainActivity : AppCompatActivity() {
                     if (activeToolPage == "scanner") renderToolPage("scanner")
                     marketStatusView?.text =
                         (if (failedSources.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
-                        pools.size + " استخر از " + successfulSources.size + " منبع"
+                        pools.size + " استخر یکتا؛ GeckoTerminal: " + geckoPoolCount +
+                        "؛ DEX Screener: " + dexScreenerPoolCount +
+                        "؛ منابع پاسخ‌داده: " + successfulSources.size
                     marketMetaView?.text =
                         "منابع پاسخ‌داده: " +
                         (if (successfulSources.isEmpty()) "هیچ‌کدام" else successfulSources.joinToString("، ")) +
+                        "\\nتعداد دریافتی: GeckoTerminal=$geckoPoolCount | DEX Screener=$dexScreenerPoolCount" +
                         "\nمنابع ناموفق: " +
                         (if (failedSources.isEmpty()) "هیچ‌کدام" else failedSources.joinToString(" | ")) +
                         "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
@@ -1399,7 +1409,7 @@ class MainActivity : AppCompatActivity() {
                 success = true
             } catch (e: Exception) {
                 postUi {
-                    if (generation == marketGeneration.get()) showMarketError()
+                    if (generation == marketGeneration.get()) showMarketError(e.message ?: e.javaClass.simpleName)
                 }
             } finally {
                 marketLoading.set(false)
