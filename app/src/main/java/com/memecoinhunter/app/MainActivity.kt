@@ -1439,10 +1439,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun fetchData() {
         statusView?.text = "در حال اتصال به منبع داده زنده..."
-        refreshView?.text = "در حال دریافت اطلاعات..."
+        refreshView?.text = "در حال اجرای اسکن..."
         showPoolMessage("در حال دریافت فهرست زنده استخرها...")
         refreshMarketOnly()
-        refreshView?.text = "به‌روزرسانی اطلاعات"
+        refreshView?.text = "▶  اجرای اسکن هوشمند"
     }
 
     private fun showMoreMenu() {
@@ -1475,7 +1475,7 @@ class MainActivity : AppCompatActivity() {
         val iconIds = intArrayOf(R.id.nav_home_icon, R.id.nav_market_icon, R.id.nav_pools_icon, R.id.nav_signals_icon)
         val labelIds = intArrayOf(R.id.nav_home_label, R.id.nav_market_label, R.id.nav_pools_label, R.id.nav_signals_label)
         for (i in navIds.indices) {
-            findViewById<TextView>(iconIds[i])?.setTextColor(Color.parseColor("#929CA5"))
+            findViewById<TextView>(iconIds[i])?.setTextColor(Color.parseColor("#7D8B9D"))
             findViewById<TextView>(labelIds[i])?.setTextColor(Color.parseColor("#929CA5"))
             findViewById<View>(navIds[i])?.background = null
         }
@@ -1496,18 +1496,28 @@ class MainActivity : AppCompatActivity() {
     private fun addToolCard(title: String, body: String, accent: Int = Color.rgb(214, 173, 85)) {
         val root = toolPageContent ?: return
         val card = MaterialCardView(this).apply {
-            radius = dp(10).toFloat()
-            cardElevation = dp(1).toFloat()
-            setCardBackgroundColor(Color.rgb(17, 23, 34))
-            useCompatPadding = true
-            setContentPadding(dp(14), dp(10), dp(14), dp(10))
+            radius = dp(15).toFloat()
+            cardElevation = dp(2).toFloat()
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
+            strokeWidth = dp(1)
+            strokeColor = Color.rgb(43, 59, 77)
+            useCompatPadding = false
+            setContentPadding(dp(15), dp(13), dp(15), dp(13))
         }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
         addToolText(content, title, 14f, accent, true)
-        addToolText(content, body, 12f)
+        val divider = View(this).apply { setBackgroundColor(Color.rgb(43, 59, 77)) }
+        content.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            topMargin = dp(5)
+            bottomMargin = dp(6)
+        })
+        addToolText(content, body, 12f, Color.rgb(207, 216, 226))
         card.addView(content)
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        params.bottomMargin = dp(9)
+        params.bottomMargin = dp(11)
         root.addView(card, params)
     }
 
@@ -1523,10 +1533,19 @@ class MainActivity : AppCompatActivity() {
             "daily" -> "گزارش روزانه"
             else -> "تنظیمات پایش"
         }
-        addToolText(root, title, 21f, Color.rgb(245, 242, 234), true)
-        addToolText(root, "شبکه Solana  •  داده‌های زنده دو منبع  •  حالت فقط‌خواندنی", 11f, Color.rgb(184, 179, 167))
-        addToolText(root, "‹ بازگشت به داشبورد", 12f, Color.rgb(214, 173, 85), true)
-        root.getChildAt(root.childCount - 1).setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
+        addToolCard("DEX GEM  /  AGENT MODULE", "$title\nشبکه Solana  •  دو منبع داده بازار  •  دسترسی فقط‌خواندنی", Color.rgb(119, 221, 176))
+        val back = TextView(this).apply {
+            text = "‹  بازگشت به مرکز فرماندهی"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(226, 189, 104))
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(3), dp(8), dp(3), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
+        }
+        root.addView(back)
 
         when (page) {
             "scanner" -> {
@@ -1690,8 +1709,8 @@ class MainActivity : AppCompatActivity() {
 
         for (i in names.indices) {
             val active = names[i] == page
-            val color = if (active) Color.parseColor("#159B78")
-                else Color.parseColor("#929CA5")
+            val color = if (active) Color.parseColor("#E2BD68")
+                else Color.parseColor("#7D8B9D")
             findViewById<TextView>(iconIds[i])?.setTextColor(color)
             findViewById<TextView>(labelIds[i])?.setTextColor(color)
             findViewById<View>(navIds[i])?.background =
