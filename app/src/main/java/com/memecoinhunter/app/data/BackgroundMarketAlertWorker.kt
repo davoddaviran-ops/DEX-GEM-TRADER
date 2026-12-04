@@ -89,9 +89,38 @@ class BackgroundMarketAlertWorker(
             val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val previous = loadSnapshots(prefs)
             val endpoint = "https://api.geckoterminal.com/api/v2/networks/solana/new_pools?include=base_token,quote_token,dex"
-            val json = DexMarketService().getJson(endpoint)
-            val pools = DexPoolParser().parse(json)
+            val parser = DexPoolParser()
+            val discovered = mutableListOf<DexPool>()
+            var geckoSucceeded = false
+            var dexScreenerSucceeded = false
+
+            // Keep the background monitor aligned with the foreground dual-source scanner.
+            // A temporary outage at either provider must not discard the other provider's data.
+            runCatching {
+                parser.parse(DexMarketService().getJson(endpoint))
+            }.onSuccess { result ->
+                discovered.addAll(result)
+                geckoSucceeded = true
+            }
+
+            runCatching {
+                DexScreenerService().fetchSolanaPools(maxTokens = 30)
+            }.onSuccess { result ->
+                discovered.addAll(result)
+                dexScreenerSucceeded = true
+            }
+
+            if (!geckoSucceeded && !dexScreenerSucceeded) {
+                throw IllegalStateException("Both Solana discovery providers failed")
+            }
+            val pools = discovered.distinctBy { it.network + ":" + it.address }
             if (pools.isEmpty()) throw IllegalStateException("No valid Solana pools")
+            prefs.edit()
+                .putLong("last_background_check_at", System.currentTimeMillis())
+                .putBoolean("last_gecko_source_ok", geckoSucceeded)
+                .putBoolean("last_dexscreener_source_ok", dexScreenerSucceeded)
+                .remove("background_scheduler_error")
+                .apply()
             val scored = DexMomentumScorer().scoreAll(pools)
             val evaluated = if (previous.isEmpty()) emptyList()
                 else MarketAlertEngine.evaluate(previous, scored)
