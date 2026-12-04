@@ -1419,6 +1419,61 @@ class MainActivity : AppCompatActivity() {
         refreshView?.text = "به‌روزرسانی اطلاعات"
     }
 
+    private fun showMoreMenu() {
+        val options = arrayOf(
+            "واچ‌لیست و استخرهای ذخیره‌شده",
+            "شکار توکن‌های تازه",
+            "سیگنال‌ها و هشدارها",
+            "بررسی امنیت توکن‌ها",
+            "گزارش وضعیت روزانه",
+            "تنظیمات پایش خودکار"
+        )
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("منوی ابزارها")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> findViewById<View>(R.id.nav_pools)?.performClick()
+                    1 -> findViewById<View>(R.id.nav_market)?.performClick()
+                    2, 3 -> findViewById<View>(R.id.nav_signals)?.performClick()
+                    4 -> showDailyStatusReport()
+                    5 -> showMonitoringSettings()
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .show()
+    }
+
+    private fun showDailyStatusReport() {
+        val verified = latestScoredPools.count { it.securityAssessment?.status == "VERIFIED" }
+        val message = buildString {
+            append("شبکه: Solana\\n")
+            append("نامزدهای فعلی: ${latestScoredPools.size}\\n")
+            append("موارد واچ‌لیست: ${watchedTokens.size}\\n")
+            append("بررسی امنیتی تأییدشده: $verified\\n\\n")
+            append("وضعیت معاملات: قفل و غیرفعال\\n")
+            append("این گزارش فقط خلاصه داده‌های موجود در نشست فعلی است؛ گزارش تاریخی روزانه هنوز فعال نشده است.")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("گزارش وضعیت")
+            .setMessage(message)
+            .setPositiveButton("متوجه شدم", null)
+            .show()
+    }
+
+    private fun showMonitoringSettings() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("تنظیمات پایش خودکار")
+            .setMessage(
+                "پایش هنگام باز بودن برنامه: هر ۶۰ ثانیه\\n" +
+                    "پایش پس‌زمینه: حداقل بازه ۱۵ دقیقه (وابسته به محدودیت‌های اندروید و باتری)\\n" +
+                    "شبکه فعال: Solana\\n" +
+                    "حالت دسترسی: فقط خواندن\\n" +
+                    "خرید و ارسال تراکنش: قفل و غیرفعال"
+            )
+            .setPositiveButton("تأیید", null)
+            .show()
+    }
+
     fun navigateToPage(view: View) {
         val page = view.tag?.toString() ?: return
 
