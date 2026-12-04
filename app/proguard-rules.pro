@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# WorkManager instantiates this worker by class name at runtime.
+-keep class com.memecoinhunter.app.data.BackgroundMarketAlertWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
