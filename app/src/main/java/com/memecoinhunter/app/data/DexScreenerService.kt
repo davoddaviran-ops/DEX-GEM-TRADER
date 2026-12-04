@@ -46,16 +46,10 @@ internal fun validateDexScreenerEndpoint(endpoint: String) {
 
 class DexScreenerService {
 
-    companion object {
-        private val SOLANA_ADDRESS =
-            Regex("^[1-9A-HJ-NP-Za-km-z]{32,44}$")
-    }
-
     private val baseUrl = "https://api.dexscreener.com"
 
-    private fun validAddress(value: String): Boolean {
-        return SOLANA_ADDRESS.matches(value)
-    }
+    private fun validAddress(value: String): Boolean =
+        isValidSolanaAddress(value)
 
     private fun getArray(endpoint: String): JSONArray {
         validateDexScreenerEndpoint(endpoint)
