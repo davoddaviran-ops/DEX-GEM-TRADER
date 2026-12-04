@@ -9,12 +9,16 @@ class DexPoolParserIntegrityTest {
     private val poolAddress = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
     private val tokenAddress = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 
-    private fun response(includedId: String, includedAddress: String): JSONObject {
+    private fun response(
+        includedId: String,
+        includedAddress: String,
+        poolId: String? = null
+    ): JSONObject {
         return JSONObject(
             """
             {
               "data": [{
-                "id": "solana_$poolAddress",
+                "id": "${poolId ?: "solana_$poolAddress"}",
                 "type": "pool",
                 "attributes": {
                   "address": "$poolAddress",
@@ -46,10 +50,19 @@ class DexPoolParserIntegrityTest {
     }
 
     @Test
-    fun acceptsConsistentSolanaTokenRelationship() {
+    fun acceptsConsistentSolanaTokenAndPoolIdentity() {
         val parsed = DexPoolParser().parse(response(tokenAddress, tokenAddress))
         assertEquals(1, parsed.size)
+        assertEquals(poolAddress, parsed.single().address)
         assertEquals(tokenAddress, parsed.single().tokenAddress)
+    }
+
+    @Test
+    fun rejectsPoolResourceIdThatDoesNotMatchPoolAddress() {
+        val parsed = DexPoolParser().parse(
+            response(tokenAddress, tokenAddress, poolId = "solana_$tokenAddress")
+        )
+        assertEquals(0, parsed.size)
     }
 
     @Test
@@ -60,7 +73,12 @@ class DexPoolParserIntegrityTest {
 
     @Test
     fun rejectsBase58StringWithWrongDecodedPublicKeyLength() {
-        val parsed = DexPoolParser().parse(response("1111111111111111111111111111111", "1111111111111111111111111111111"))
+        val parsed = DexPoolParser().parse(
+            response(
+                "1111111111111111111111111111111",
+                "1111111111111111111111111111111"
+            )
+        )
         assertEquals(0, parsed.size)
     }
 }
