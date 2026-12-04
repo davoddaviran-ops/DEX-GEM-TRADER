@@ -30,6 +30,8 @@ import com.memecoinhunter.app.data.MarketPoolFilter
 import com.memecoinhunter.app.data.MarketSnapshot
 import com.memecoinhunter.app.data.MarketAlert
 import com.memecoinhunter.app.data.MarketAlertEngine
+import com.memecoinhunter.app.data.MarketAlertType
+import com.memecoinhunter.app.data.MarketAlertTypeFilter
 import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import org.json.JSONObject
 import org.json.JSONArray
@@ -97,6 +99,9 @@ class MainActivity : AppCompatActivity() {
     private val watchedTokens = mutableSetOf<String>()
     private var watchlistOnly = false
     private var watchlistAlertsOnly = false
+    private val enabledAlertTypes = mutableSetOf<MarketAlertType>().apply {
+        addAll(MarketAlertType.values())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,8 +123,14 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
-        watchlistAlertsOnly = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
-            .getBoolean("watchlist_alerts_only", false)
+        val intelligencePrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+        watchlistAlertsOnly = intelligencePrefs.getBoolean("watchlist_alerts_only", false)
+        intelligencePrefs.getStringSet("enabled_alert_types", null)?.let { savedTypes ->
+            enabledAlertTypes.clear()
+            savedTypes.forEach { saved ->
+                runCatching { MarketAlertType.valueOf(saved) }.getOrNull()?.let(enabledAlertTypes::add)
+            }
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -240,6 +251,7 @@ class MainActivity : AppCompatActivity() {
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val thirdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val fourthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         firstRow.addView(createMarketFilterChip("مرتب‌سازی: امتیاز") {
             marketSortOrder = when (marketSortOrder) {
                 MarketSortOrder.SCORE -> MarketSortOrder.LIQUIDITY
@@ -276,9 +288,13 @@ class MainActivity : AppCompatActivity() {
                 android.widget.Toast.LENGTH_SHORT
             ).show()
         }, weightedFilterParams())
+        MarketAlertType.values().forEach { type ->
+            fourthRow.addView(createAlertTypeChip(type), weightedFilterParams())
+        }
         controls.addView(firstRow)
         controls.addView(secondRow)
         controls.addView(thirdRow)
+        controls.addView(fourthRow)
         container.addView(controls, 1)
     }
 
@@ -312,6 +328,47 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             setOnClickListener { action() }
         }
+
+    private fun createAlertTypeChip(type: MarketAlertType): TextView =
+        TextView(this).apply {
+            tag = "alert_type_${type.name}"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(3), dp(9), dp(3), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(28, 35, 47))
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), Color.rgb(65, 73, 84))
+            }
+            isClickable = true
+            setOnClickListener {
+                if (!enabledAlertTypes.add(type)) enabledAlertTypes.remove(type)
+                getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE).edit()
+                    .putStringSet("enabled_alert_types", enabledAlertTypes.map { it.name }.toSet())
+                    .apply()
+                updateAlertTypeChip(type)
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    if (enabledAlertTypes.contains(type)) "این نوع هشدار فعال شد" else "این نوع هشدار غیرفعال شد",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            updateAlertTypeChip(type)
+        }
+
+    private fun updateAlertTypeChip(type: MarketAlertType) {
+        val chip = marketListContainer?.findViewWithTag<TextView>("alert_type_${type.name}") ?: return
+        val label = when (type) {
+            MarketAlertType.VOLUME_SURGE -> "جهش حجم"
+            MarketAlertType.PRICE_DRAWDOWN -> "افت قیمت"
+            MarketAlertType.LIQUIDITY_DROP -> "افت نقدینگی"
+            MarketAlertType.SCORE_CHANGE -> "تغییر امتیاز"
+        }
+        chip.text = (if (enabledAlertTypes.contains(type)) "● " else "○ ") + label
+        chip.alpha = if (enabledAlertTypes.contains(type)) 1f else 0.55f
+    }
 
     private fun <T> nextFilterValue(current: T?, values: List<T?>): T? {
         val index = values.indexOf(current)
@@ -354,6 +411,7 @@ class MainActivity : AppCompatActivity() {
             "سن استخر: ${maxAgeHoursFilter?.let { "≤ ${it.toInt()}ساعت" } ?: "همه"}"
         container.findViewWithTag<TextView>("market_alert_scope_control")?.text =
             if (watchlistAlertsOnly) "هشدارها: فقط واچ‌لیست" else "هشدارها: همه توکن‌ها"
+        MarketAlertType.values().forEach { updateAlertTypeChip(it) }
         applyMarketWatchlistFilter()
         marketStatusView?.text =
             "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
@@ -1148,6 +1206,7 @@ class MainActivity : AppCompatActivity() {
 
         val watchedTokenSnapshot = watchedTokens.toSet()
         val alertsForWatchlistOnly = watchlistAlertsOnly
+        val enabledAlertTypesSnapshot = enabledAlertTypes.toSet()
         executor.execute {
             var success = false
             try {
@@ -1175,11 +1234,12 @@ class MainActivity : AppCompatActivity() {
                 val scoredPools = DexMomentumScorer().scoreAll(pools)
                 val previousSnapshots = loadMarketSnapshots()
                 val evaluatedAlerts = MarketAlertEngine.evaluate(previousSnapshots, scoredPools)
-                val marketAlerts = MarketAlertScopeFilter.filter(
+                val scopedAlerts = MarketAlertScopeFilter.filter(
                     evaluatedAlerts,
                     watchedTokenSnapshot,
                     alertsForWatchlistOnly
                 )
+                val marketAlerts = MarketAlertTypeFilter.filter(scopedAlerts, enabledAlertTypesSnapshot)
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
 
                 postUi {
