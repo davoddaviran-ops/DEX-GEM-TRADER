@@ -1533,7 +1533,7 @@ class MainActivity : AppCompatActivity() {
             "daily" -> "گزارش روزانه"
             else -> "تنظیمات پایش"
         }
-        addToolCard("DEX GEM  /  AGENT MODULE", "$title\\nشبکه Solana  •  دو منبع داده بازار  •  دسترسی فقط‌خواندنی", Color.rgb(119, 221, 176))
+        addToolCard("DEX GEM  /  AGENT MODULE", "$title\nشبکه Solana  •  دو منبع داده بازار  •  دسترسی فقط‌خواندنی", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
             text = "‹  بازگشت به مرکز فرماندهی"
             textSize = 11f
