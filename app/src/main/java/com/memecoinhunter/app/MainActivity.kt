@@ -1690,8 +1690,8 @@ class MainActivity : AppCompatActivity() {
 
         for (i in names.indices) {
             val active = names[i] == page
-            val color = if (active) Color.parseColor("#159B78")
-                else Color.parseColor("#929CA5")
+            val color = if (active) Color.parseColor("#E2BD68")
+                else Color.parseColor("#7D8B9D")
             findViewById<TextView>(iconIds[i])?.setTextColor(color)
             findViewById<TextView>(labelIds[i])?.setTextColor(color)
             findViewById<View>(navIds[i])?.background =
