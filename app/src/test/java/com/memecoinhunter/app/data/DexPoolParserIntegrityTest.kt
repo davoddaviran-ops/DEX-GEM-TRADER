@@ -60,7 +60,7 @@ class DexPoolParserIntegrityTest {
 
     @Test
     fun rejectsBase58StringWithWrongDecodedPublicKeyLength() {
-        val parsed = DexPoolParser().parse(response("11111111111111111111111111111111", "11111111111111111111111111111111"))
+        val parsed = DexPoolParser().parse(response("1111111111111111111111111111111", "1111111111111111111111111111111"))
         assertEquals(0, parsed.size)
     }
 }
