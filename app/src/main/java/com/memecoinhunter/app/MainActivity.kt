@@ -445,6 +445,23 @@ class MainActivity : AppCompatActivity() {
                 "دریافت GoPlus موفق، اما داده‌های امنیتی برای ارزیابی کامل کافی نیست؛ خرید مسدود است."
             }
         )
+        fun authorityState(value: Boolean?): String = when (value) {
+            true -> "فعال / ریسک موجود"
+            false -> "غیرفعال طبق داده دریافتی"
+            null -> "نامشخص؛ داده معتبر دریافت نشد"
+        }
+        details.add("اختیار Mint: " + authorityState(assessment.mintable))
+        details.add("اختیار Freeze: " + authorityState(assessment.freezable))
+        details.add("اختیار بستن حساب توکن: " + authorityState(assessment.closable))
+        details.add("قابلیت انتقال محدود: " + authorityState(assessment.nonTransferable))
+        details.add("قابلیت تغییر Metadata: " + authorityState(assessment.metadataMutable))
+        details.add("اختیار تغییر موجودی: " + authorityState(assessment.balanceMutable))
+        details.add("وضعیت پیش‌فرض حساب: " + (assessment.defaultAccountState ?: "نامشخص"))
+        details.add("وضعیت کارمزد انتقال: " + authorityState(assessment.transferFeePresent))
+        details.add("قابلیت ارتقای کارمزد انتقال: " + authorityState(assessment.transferFeeUpgradable))
+        details.add("وجود Transfer Hook: " + authorityState(assessment.transferHookPresent))
+        details.add("قابلیت ارتقای Transfer Hook: " + authorityState(assessment.transferHookUpgradable))
+        details.add("قابلیت ارتقای وضعیت پیش‌فرض حساب: " + authorityState(assessment.defaultAccountStateUpgradable))
         details.add("تعداد هولدرها: " + (assessment.holderCount?.toString() ?: "نامشخص"))
 
         val topHolderText = assessment.topHolderPercent?.let {
