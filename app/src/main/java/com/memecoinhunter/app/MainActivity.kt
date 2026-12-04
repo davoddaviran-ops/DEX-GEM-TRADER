@@ -124,9 +124,8 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        MarketAlertNotifications.createChannel(this)
-        scheduleBackgroundAlertChecks()
-        requestNotificationPermissionIfNeeded()
+        // Background alert setup must never prevent the main scanner UI from opening.
+        // WorkManager initialization can fail on some device configurations; keep launch resilient.
 
         poolListContainer = findViewById(R.id.pool_list_container)
         marketListContainer = findViewById(R.id.market_list_container)
@@ -180,6 +179,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         fetchData()
+
+        runCatching { MarketAlertNotifications.createChannel(this) }
+        runCatching { scheduleBackgroundAlertChecks() }
+        runCatching { requestNotificationPermissionIfNeeded() }
     }
 
 
