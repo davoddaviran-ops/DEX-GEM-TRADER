@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private val goPlusSecurityService = GoPlusSecurityService()
     private val securityStatusViews = mutableMapOf<String, MutableList<TextView>>()
     private val securityRetryViews = mutableMapOf<String, MutableList<TextView>>()
+    private val securityReportViews = mutableMapOf<String, MutableList<TextView>>()
     private val securityChecksInProgress = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private val candidateTierViews = mutableMapOf<String, MutableList<TextView>>()
     private val scoredPoolsByToken = mutableMapOf<String, ScoredPool>()
@@ -420,6 +421,7 @@ class MainActivity : AppCompatActivity() {
         securityView.setPadding(dp(16), dp(4), dp(16), dp(16))
         content.addView(securityView)
         addSecurityRetryControl(pool.tokenAddress, content)
+        addSecurityReportControl(pool.tokenAddress, content)
 
         securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
             .add(securityView)
@@ -443,6 +445,23 @@ class MainActivity : AppCompatActivity() {
                 "دریافت GoPlus موفق، اما داده‌های امنیتی برای ارزیابی کامل کافی نیست؛ خرید مسدود است."
             }
         )
+        fun authorityState(value: Boolean?): String = when (value) {
+            true -> "فعال / ریسک موجود"
+            false -> "غیرفعال طبق داده دریافتی"
+            null -> "نامشخص؛ داده معتبر دریافت نشد"
+        }
+        details.add("اختیار Mint: " + authorityState(assessment.mintable))
+        details.add("اختیار Freeze: " + authorityState(assessment.freezable))
+        details.add("اختیار بستن حساب توکن: " + authorityState(assessment.closable))
+        details.add("قابلیت انتقال محدود: " + authorityState(assessment.nonTransferable))
+        details.add("قابلیت تغییر Metadata: " + authorityState(assessment.metadataMutable))
+        details.add("اختیار تغییر موجودی: " + authorityState(assessment.balanceMutable))
+        details.add("وضعیت پیش‌فرض حساب: " + (assessment.defaultAccountState ?: "نامشخص"))
+        details.add("وضعیت کارمزد انتقال: " + authorityState(assessment.transferFeePresent))
+        details.add("قابلیت ارتقای کارمزد انتقال: " + authorityState(assessment.transferFeeUpgradable))
+        details.add("وجود Transfer Hook: " + authorityState(assessment.transferHookPresent))
+        details.add("قابلیت ارتقای Transfer Hook: " + authorityState(assessment.transferHookUpgradable))
+        details.add("قابلیت ارتقای وضعیت پیش‌فرض حساب: " + authorityState(assessment.defaultAccountStateUpgradable))
         details.add("تعداد هولدرها: " + (assessment.holderCount?.toString() ?: "نامشخص"))
 
         val topHolderText = assessment.topHolderPercent?.let {
@@ -498,17 +517,55 @@ class MainActivity : AppCompatActivity() {
         details.add("خرید: کاملاً مسدود است؛ این بررسی اولیه تأیید امنیت یا توصیه خرید نیست.")
         val message = details.joinToString("\n")
         securityStatusViews[assessment.tokenAddress]?.forEach { view ->
-            view.text = message
+            view.text = if (assessment.status.startsWith("PARTIAL")) {
+                "وضعیت: PARTIAL CHECK ONLY — BUY BLOCKED\nبررسی ناقص؛ گزارش را مشاهده کنید."
+            } else {
+                "وضعیت: NOT VERIFIED — BLOCK BUY\nگزارش امنیتی کامل نیست؛ جزئیات را مشاهده کنید."
+            }
             view.setTextColor(
                 if (hasConcentrationWarning) Color.rgb(255, 120, 100)
                 else Color.rgb(255, 190, 90)
             )
+        }
+        securityReportViews[assessment.tokenAddress]?.forEach { report ->
+            report.text = message
         }
         securityRetryViews[assessment.tokenAddress]?.forEach {
             it.visibility = View.GONE
             it.isEnabled = true
         }
         updateCandidateTier(assessment.tokenAddress, assessment)
+    }
+
+    private fun addSecurityReportControl(tokenAddress: String, container: LinearLayout) {
+        val toggle = TextView(this).apply {
+            text = "مشاهده گزارش امنیتی"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(4))
+            isClickable = true
+        }
+        val report = TextView(this).apply {
+            text = "گزارش هنوز دریافت نشده است. وضعیت فعلی: NOT VERIFIED — BLOCK BUY\nخرید مسدود است."
+            setTextColor(Color.rgb(220, 220, 220))
+            textSize = 12f
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(27, 34, 45))
+                cornerRadius = dp(8).toFloat()
+            }
+            visibility = View.GONE
+        }
+        toggle.setOnClickListener {
+            val show = report.visibility != View.VISIBLE
+            report.visibility = if (show) View.VISIBLE else View.GONE
+            toggle.text = if (show) "بستن گزارش امنیتی" else "مشاهده گزارش امنیتی"
+        }
+        container.addView(toggle)
+        container.addView(report)
+        securityReportViews.getOrPut(tokenAddress) { mutableListOf() }.add(report)
     }
 
     private fun addSecurityRetryControl(tokenAddress: String, container: LinearLayout) {
@@ -728,6 +785,7 @@ class MainActivity : AppCompatActivity() {
             }
             content.addView(security)
             addSecurityRetryControl(pool.tokenAddress, content)
+            addSecurityReportControl(pool.tokenAddress, content)
             securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
                 .add(security)
 
@@ -825,6 +883,7 @@ class MainActivity : AppCompatActivity() {
                     if (generation != marketGeneration.get()) return@postUi
                     securityStatusViews.clear()
                     securityRetryViews.clear()
+                    securityReportViews.clear()
                     marketListContainer?.removeAllViews()
                     poolListContainer?.removeAllViews()
                     scoredPools.forEach {
