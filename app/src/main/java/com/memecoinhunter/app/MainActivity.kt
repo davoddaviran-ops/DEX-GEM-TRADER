@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.memecoinhunter.app.databinding.ActivityMainBinding
 import com.memecoinhunter.app.data.DexMarketService
+import com.memecoinhunter.app.data.DexScreenerService
 import com.memecoinhunter.app.data.DexPoolParser
 import com.memecoinhunter.app.data.DexMomentumScorer
 import com.memecoinhunter.app.data.DexPool
@@ -1287,26 +1288,46 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             var success = false
             try {
-                val networks = listOf("solana")
                 val parser = DexPoolParser()
                 val allPools = mutableListOf<DexPool>()
-                var successfulNetworks = 0
-                val failedNetworks = mutableListOf<String>()
+                val successfulSources = mutableListOf<String>()
+                val failedSources = mutableListOf<String>()
 
-                for (network in networks) {
-                    try {
-                        val endpoint = "https://api.geckoterminal.com/api/v2/networks/" +
-                            network + "/new_pools?include=base_token,quote_token,dex"
-                        val json = DexMarketService().getJson(endpoint)
-                        allPools.addAll(parser.parse(json))
-                        successfulNetworks++
-                    } catch (e: Exception) {
-                        failedNetworks.add(network + ": " + (e.message ?: e.javaClass.simpleName))
-                    }
+                // GeckoTerminal supplies newly created Solana pools.
+                try {
+                    val endpoint =
+                        "https://api.geckoterminal.com/api/v2/networks/solana/new_pools" +
+                            "?include=base_token,quote_token,dex"
+                    val json = DexMarketService().getJson(endpoint)
+                    allPools.addAll(parser.parse(json))
+                    successfulSources.add("GeckoTerminal")
+                } catch (e: Exception) {
+                    failedSources.add(
+                        "GeckoTerminal: " + (e.message ?: e.javaClass.simpleName)
+                    )
                 }
 
+                // DEX Screener adds recently profiled and boosted Solana tokens.
+                // A failure here must not discard valid GeckoTerminal results.
+                try {
+                    val dexScreenerPools = DexScreenerService().fetchSolanaPools(maxTokens = 30)
+                    allPools.addAll(dexScreenerPools)
+                    successfulSources.add("DEX Screener")
+                } catch (e: Exception) {
+                    failedSources.add(
+                        "DEX Screener: " + (e.message ?: e.javaClass.simpleName)
+                    )
+                }
+
+                // Keep one entry per pool. GeckoTerminal results are added first,
+                // so their records win if both providers describe the same pool.
                 val pools = allPools.distinctBy { it.network + ":" + it.address }
-                if (pools.isEmpty()) throw IllegalStateException("No network returned pools")
+                if (pools.isEmpty()) {
+                    throw IllegalStateException(
+                        "No market pools returned by any source: " +
+                            failedSources.joinToString(" | ")
+                    )
+                }
 
                 val scoredPools = DexMomentumScorer().scoreAll(pools)
                 val previousSnapshots = loadMarketSnapshots()
@@ -1336,12 +1357,13 @@ class MainActivity : AppCompatActivity() {
                     updateHomeDashboard(scoredPools, marketAlerts)
                     renderSignals(scoredPools)
                     marketStatusView?.text =
-                        (if (failedNetworks.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
-                        pools.size + " استخر از " + successfulNetworks + " شبکه"
+                        (if (failedSources.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
+                        pools.size + " استخر از " + successfulSources.size + " منبع"
                     marketMetaView?.text =
-                        "منبع: GeckoTerminal\nشبکه‌های پاسخ‌داده: " + successfulNetworks +
-                        " از 1\nشبکه‌های ناموفق: " +
-                        (if (failedNetworks.isEmpty()) "هیچ‌کدام" else failedNetworks.joinToString(" | ")) +
+                        "منابع پاسخ‌داده: " +
+                        (if (successfulSources.isEmpty()) "هیچ‌کدام" else successfulSources.joinToString("، ")) +
+                        "\nمنابع ناموفق: " +
+                        (if (failedSources.isEmpty()) "هیچ‌کدام" else failedSources.joinToString(" | ")) +
                         "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
                         "\nآخرین دریافت موفق: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()) +
                         "\nوضعیت خرید: NOT VERIFIED — BLOCK BUY"
