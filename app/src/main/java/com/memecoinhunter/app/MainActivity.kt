@@ -274,7 +274,13 @@ class MainActivity : AppCompatActivity() {
     private fun createMarketFilterChip(label: String, action: () -> Unit): TextView =
         TextView(this).apply {
             text = label
-            tag = "market_filter_chip"
+            tag = when {
+                label.startsWith("مرتب‌سازی") -> "market_sort_control"
+                label.startsWith("حداقل امتیاز") -> "market_score_control"
+                label.startsWith("نقدینگی") -> "market_liquidity_control"
+                label.startsWith("حجم") -> "market_volume_control"
+                else -> "market_age_control"
+            }
             setTextColor(Color.rgb(214, 173, 85))
             textSize = 10f
             setTypeface(null, Typeface.BOLD)
@@ -313,6 +319,21 @@ class MainActivity : AppCompatActivity() {
         )
         val filtered = MarketPoolFilter.apply(latestScoredPools, config)
         filtered.forEach { addLiveMarketCard(it) }
+        container.findViewWithTag<TextView>("market_sort_control")?.text =
+            "مرتب‌سازی: " + when (marketSortOrder) {
+                MarketSortOrder.SCORE -> "امتیاز"
+                MarketSortOrder.LIQUIDITY -> "نقدینگی"
+                MarketSortOrder.VOLUME -> "حجم"
+                MarketSortOrder.NEWEST -> "جدیدترین"
+            }
+        container.findViewWithTag<TextView>("market_score_control")?.text =
+            "حداقل امتیاز: ${minScoreFilter ?: "همه"}"
+        container.findViewWithTag<TextView>("market_liquidity_control")?.text =
+            "نقدینگی: ${minLiquidityFilter?.let { "$" + it.toLong() } ?: "همه"}"
+        container.findViewWithTag<TextView>("market_volume_control")?.text =
+            "حجم ۱س: ${minVolumeFilter?.let { "$" + it.toLong() } ?: "همه"}"
+        container.findViewWithTag<TextView>("market_age_control")?.text =
+            "سن استخر: ${maxAgeHoursFilter?.let { "≤ ${it.toInt()}ساعت" } ?: "همه"}"
         applyMarketWatchlistFilter()
         marketStatusView?.text =
             "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
@@ -336,6 +357,9 @@ class MainActivity : AppCompatActivity() {
     private fun loadMarketSnapshots(): Map<String, MarketSnapshot> {
         val raw = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
             .getString("snapshots", null) ?: return emptyMap()
+        val prefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+        val savedAt = prefs.getLong("snapshot_saved_at", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > 5 * 60_000L) return emptyMap()
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
         val result = mutableMapOf<String, MarketSnapshot>()
         for (index in 0 until array.length()) {
@@ -371,7 +395,10 @@ class MainActivity : AppCompatActivity() {
             array.put(item)
         }
         getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
-            .edit().putString("snapshots", array.toString()).apply()
+            .edit()
+            .putString("snapshots", array.toString())
+            .putLong("snapshot_saved_at", System.currentTimeMillis())
+            .apply()
     }
 
     private fun persistAndRenderAlerts(alerts: List<MarketAlert>) {
