@@ -1274,7 +1274,7 @@ class MainActivity : AppCompatActivity() {
             "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
         marketMetaView?.text =
             "جزئیات خطا: " + reason.replace(Regex("[\\r\\n\\t]+"), " ").take(240) +
-            "\\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
+            "\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
         homeScannerStatusView?.text =
             "● دریافت تازه ناموفق بود\n" +
