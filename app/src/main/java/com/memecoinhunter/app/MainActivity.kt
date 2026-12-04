@@ -41,6 +41,8 @@ import com.memecoinhunter.app.data.MarketAlert
 import com.memecoinhunter.app.data.MarketAlertEngine
 import com.memecoinhunter.app.data.MarketAlertType
 import com.memecoinhunter.app.data.MarketAlertTypeFilter
+import com.memecoinhunter.app.data.BackgroundMarketAlertWorker
+import com.memecoinhunter.app.data.MarketAlertNotifications
 import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import org.json.JSONObject
 import org.json.JSONArray
