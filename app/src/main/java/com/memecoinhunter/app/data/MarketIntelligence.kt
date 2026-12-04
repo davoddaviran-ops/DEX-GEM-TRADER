@@ -1,0 +1,174 @@
+package com.memecoinhunter.app.data
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
+
+enum class MarketSortOrder {
+    SCORE, LIQUIDITY, VOLUME, NEWEST
+}
+
+data class MarketFilterConfig(
+    val minScore: Int? = null,
+    val minLiquidityUsd: Double? = null,
+    val minVolume1hUsd: Double? = null,
+    val maxAgeHours: Double? = null,
+    val sortOrder: MarketSortOrder = MarketSortOrder.SCORE
+)
+
+object MarketPoolFilter {
+    fun apply(
+        pools: List<ScoredPool>,
+        config: MarketFilterConfig,
+        watchedTokens: Set<String> = emptySet(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<ScoredPool> {
+        val filtered = pools.filter { scored ->
+            val pool = scored.pool
+            (config.minScore == null || (scored.score ?: -1) >= config.minScore) &&
+                (config.minLiquidityUsd == null ||
+                    (pool.liquidityUsd?.takeIf { it.isFinite() } ?: -1.0) >= config.minLiquidityUsd) &&
+                (config.minVolume1hUsd == null ||
+                    (pool.volume1hUsd?.takeIf { it.isFinite() } ?: -1.0) >= config.minVolume1hUsd) &&
+                (config.maxAgeHours == null ||
+                    (poolAgeHours(pool.createdAt, nowMillis)?.let { it <= config.maxAgeHours } == true))
+        }
+        return when (config.sortOrder) {
+            MarketSortOrder.SCORE -> filtered.sortedWith(
+                compareByDescending<ScoredPool> { it.score ?: -1 }
+                    .thenByDescending { it.completeness }
+            )
+            MarketSortOrder.LIQUIDITY -> filtered.sortedByDescending {
+                it.pool.liquidityUsd?.takeIf { value -> value.isFinite() } ?: -1.0
+            }
+            MarketSortOrder.VOLUME -> filtered.sortedByDescending {
+                it.pool.volume1hUsd?.takeIf { value -> value.isFinite() } ?: -1.0
+            }
+            MarketSortOrder.NEWEST -> filtered.sortedByDescending { it.pool.createdAt }
+        }
+    }
+
+    private fun poolAgeHours(createdAt: String, nowMillis: Long): Double? {
+        if (createdAt.isBlank()) return null
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in formats) {
+            val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val date = runCatching { parser.parse(createdAt) }.getOrNull() ?: continue
+            val age = (nowMillis - date.time) / 3_600_000.0
+            if (age >= -0.0834) return age.coerceAtLeast(0.0)
+        }
+        return null
+    }
+}
+
+data class MarketSnapshot(
+    val tokenAddress: String,
+    val name: String,
+    val score: Int?,
+    val liquidityUsd: Double?,
+    val volume1hUsd: Double?,
+    val priceChange1h: Double?
+)
+
+enum class MarketAlertType {
+    VOLUME_SURGE, PRICE_DRAWDOWN, LIQUIDITY_DROP, SCORE_CHANGE
+}
+
+data class MarketAlert(
+    val tokenAddress: String,
+    val tokenName: String,
+    val type: MarketAlertType,
+    val title: String,
+    val detail: String
+)
+
+object MarketAlertEngine {
+    const val VOLUME_SURGE_RATIO = 1.5
+    const val PRICE_DRAWDOWN_THRESHOLD = -10.0
+    const val LIQUIDITY_DROP_RATIO = 0.75
+    const val SCORE_CHANGE_THRESHOLD = 15
+
+    fun snapshot(pools: List<ScoredPool>): Map<String, MarketSnapshot> =
+        pools.associate { scored ->
+            val pool = scored.pool
+            pool.tokenAddress to MarketSnapshot(
+                tokenAddress = pool.tokenAddress,
+                name = pool.name,
+                score = scored.score,
+                liquidityUsd = pool.liquidityUsd?.takeIf { it.isFinite() && it >= 0.0 },
+                volume1hUsd = pool.volume1hUsd?.takeIf { it.isFinite() && it >= 0.0 },
+                priceChange1h = pool.priceChange1h?.takeIf { it.isFinite() }
+            )
+        }
+
+    fun evaluate(
+        previous: Map<String, MarketSnapshot>,
+        current: List<ScoredPool>
+    ): List<MarketAlert> {
+        val alerts = mutableListOf<MarketAlert>()
+        for ((token, now) in snapshot(current)) {
+            val before = previous[token] ?: continue
+
+            val oldVolume = before.volume1hUsd
+            val newVolume = now.volume1hUsd
+            if (oldVolume != null && newVolume != null &&
+                oldVolume >= 1_000.0 &&
+                newVolume >= oldVolume * VOLUME_SURGE_RATIO &&
+                newVolume - oldVolume >= 1_000.0
+            ) {
+                alerts += MarketAlert(
+                    token, now.name, MarketAlertType.VOLUME_SURGE,
+                    "رشد غیرعادی حجم",
+                    "حجم یک‌ساعته از ${oldVolume.toLong()} به ${newVolume.toLong()} دلار رسیده است."
+                )
+            }
+
+            val oldChange = before.priceChange1h
+            val newChange = now.priceChange1h
+            if (oldChange != null && newChange != null &&
+                oldChange > PRICE_DRAWDOWN_THRESHOLD &&
+                newChange <= PRICE_DRAWDOWN_THRESHOLD
+            ) {
+                alerts += MarketAlert(
+                    token, now.name, MarketAlertType.PRICE_DRAWDOWN,
+                    "افت شدید قیمت",
+                    "تغییر قیمت یک‌ساعته به ${String.format(Locale.US, "%.2f", newChange)}٪ رسیده است."
+                )
+            }
+
+            val oldLiquidity = before.liquidityUsd
+            val newLiquidity = now.liquidityUsd
+            if (oldLiquidity != null && newLiquidity != null &&
+                oldLiquidity >= 5_000.0 &&
+                newLiquidity <= oldLiquidity * LIQUIDITY_DROP_RATIO
+            ) {
+                alerts += MarketAlert(
+                    token, now.name, MarketAlertType.LIQUIDITY_DROP,
+                    "کاهش نقدینگی",
+                    "نقدینگی از ${oldLiquidity.toLong()} به ${newLiquidity.toLong()} دلار کاهش یافته است."
+                )
+            }
+
+            val oldScore = before.score
+            val newScore = now.score
+            if (oldScore != null && newScore != null &&
+                abs(newScore - oldScore) >= SCORE_CHANGE_THRESHOLD
+            ) {
+                alerts += MarketAlert(
+                    token, now.name, MarketAlertType.SCORE_CHANGE,
+                    "تغییر محسوس امتیاز بازار",
+                    "امتیاز بازار از $oldScore به $newScore تغییر کرده است."
+                )
+            }
+        }
+        return alerts
+    }
+}
