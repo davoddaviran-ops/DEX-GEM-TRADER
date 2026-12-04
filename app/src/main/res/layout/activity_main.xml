@@ -820,7 +820,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="POOL ARCHIVE  •  HISTORY & TRACKING"
+                    android:text="POOL ARCHIVE  •  HISTORY AND TRACKING"
                     android:textColor="#8FD8C0"
                     android:textSize="10sp"
                     android:letterSpacing="0.08" />
