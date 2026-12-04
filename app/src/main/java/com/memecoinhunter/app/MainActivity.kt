@@ -501,9 +501,9 @@ class MainActivity : AppCompatActivity() {
         val message = details.joinToString("\n")
         securityStatusViews[assessment.tokenAddress]?.forEach { view ->
             view.text = if (assessment.status.startsWith("PARTIAL")) {
-                "وضعیت: PARTIAL CHECK ONLY — BUY BLOCKED\\nبررسی ناقص؛ گزارش را مشاهده کنید."
+                "وضعیت: PARTIAL CHECK ONLY — BUY BLOCKED\nبررسی ناقص؛ گزارش را مشاهده کنید."
             } else {
-                "وضعیت: NOT VERIFIED — BLOCK BUY\\nگزارش امنیتی کامل نیست؛ جزئیات را مشاهده کنید."
+                "وضعیت: NOT VERIFIED — BLOCK BUY\nگزارش امنیتی کامل نیست؛ جزئیات را مشاهده کنید."
             }
             view.setTextColor(
                 if (hasConcentrationWarning) Color.rgb(255, 120, 100)
@@ -530,7 +530,7 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
         }
         val report = TextView(this).apply {
-            text = "گزارش هنوز دریافت نشده است. وضعیت فعلی: NOT VERIFIED — BLOCK BUY\\nخرید مسدود است."
+            text = "گزارش هنوز دریافت نشده است. وضعیت فعلی: NOT VERIFIED — BLOCK BUY\nخرید مسدود است."
             setTextColor(Color.rgb(220, 220, 220))
             textSize = 12f
             setLineSpacing(dp(4).toFloat(), 1f)
