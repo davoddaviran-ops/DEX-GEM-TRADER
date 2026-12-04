@@ -630,9 +630,9 @@ class MainActivity : AppCompatActivity() {
         val card = MaterialCardView(this).apply {
             radius = dp(8).toFloat()
             cardElevation = dp(1).toFloat()
-            setCardBackgroundColor(Color.WHITE)
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
             strokeWidth = dp(1)
-            setStrokeColor(Color.rgb(232, 237, 240))
+            setStrokeColor(Color.rgb(43, 59, 77))
             useCompatPadding = true
             setContentPadding(dp(16), dp(15), dp(16), dp(15))
         }
@@ -644,14 +644,14 @@ class MainActivity : AppCompatActivity() {
 
         val title = TextView(this).apply {
             text = name
-            setTextColor(Color.rgb(32, 43, 52))
+            setTextColor(Color.rgb(245, 242, 234))
             textSize = 17f
             setTypeface(null, Typeface.BOLD)
         }
 
         val liquidity = TextView(this).apply {
             text = "نقدینگی: ${formatUsd(reserve)}"
-            setTextColor(Color.rgb(21, 155, 120))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(10), 0, dp(7))
@@ -659,7 +659,7 @@ class MainActivity : AppCompatActivity() {
 
         val date = TextView(this).apply {
             text = "زمان ایجاد: $created"
-            setTextColor(Color.rgb(132, 145, 154))
+            setTextColor(Color.rgb(156, 170, 187))
             textSize = 12f
         }
 
@@ -720,9 +720,9 @@ class MainActivity : AppCompatActivity() {
         val card = MaterialCardView(this).apply {
             radius = dp(8).toFloat()
             cardElevation = dp(1).toFloat()
-            setCardBackgroundColor(Color.WHITE)
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
             strokeWidth = dp(1)
-            setStrokeColor(Color.rgb(232, 237, 240))
+            setStrokeColor(Color.rgb(43, 59, 77))
             useCompatPadding = true
             setContentPadding(dp(16), dp(15), dp(16), dp(15))
         }
@@ -734,14 +734,14 @@ class MainActivity : AppCompatActivity() {
 
         val title = TextView(this).apply {
             text = name
-            setTextColor(Color.rgb(32, 43, 52))
+            setTextColor(Color.rgb(245, 242, 234))
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
         }
 
         val dexView = TextView(this).apply {
             text = "صرافی: $dex"
-            setTextColor(Color.rgb(132, 145, 154))
+            setTextColor(Color.rgb(156, 170, 187))
             textSize = 12f
             setPadding(0, dp(6), 0, dp(10))
         }
@@ -752,12 +752,12 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Mint: نامشخص"
             }
-            setTextColor(Color.rgb(67, 137, 179))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 11f
             setTextIsSelectable(false)
             setPadding(dp(10), dp(9), dp(10), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(239, 247, 244))
+                setColor(Color.rgb(27, 39, 54))
                 cornerRadius = dp(10).toFloat()
             }
 
@@ -782,7 +782,7 @@ class MainActivity : AppCompatActivity() {
 
         val scoreView = TextView(this).apply {
             text = "امتیاز بازار: $score / 100"
-            setTextColor(Color.rgb(21, 155, 120))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(12), 0, dp(5))
@@ -792,7 +792,7 @@ class MainActivity : AppCompatActivity() {
             text = "نقدینگی: ${formatUsd(liquidity)}\n" +
                 "حجم یک‌ساعته: ${formatUsd(volume)}\n" +
                 "خریداران: $buyers    |    فروشندگان: $sellers"
-            setTextColor(Color.rgb(76, 89, 99))
+            setTextColor(Color.rgb(207, 216, 226))
             textSize = 13f
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(0, dp(7), 0, dp(9))
@@ -804,7 +804,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "سن استخر: نامشخص"
             }
-            setTextColor(Color.rgb(132, 145, 154))
+            setTextColor(Color.rgb(156, 170, 187))
             textSize = 12f
         }
 
@@ -1446,21 +1446,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMoreMenu() {
-        val options = arrayOf(
-            "اسکنر هوشمند",
-            "رشد بازار",
-            "تحلیل هوشمند",
-            "امنیت توکن‌ها",
-            "هشدارها",
-            "گزارش روزانه",
-            "تنظیمات پایش"
-        )
-        val pages = arrayOf("scanner", "growth", "analysis", "security", "alerts", "daily", "settings")
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("ابزارهای حرفه‌ای")
-            .setItems(options) { _, which -> openToolPage(pages[which]) }
-            .setNegativeButton("بستن", null)
-            .show()
+        openToolPage("modules")
     }
 
     private fun openToolPage(page: String) {
@@ -1525,17 +1511,19 @@ class MainActivity : AppCompatActivity() {
         val root = toolPageContent ?: return
         root.removeAllViews()
         val title = when (page) {
+            "modules" -> "مرکز ماژول‌های ایجنت"
             "scanner" -> "اسکنر هوشمند"
             "growth" -> "رشد بازار"
             "analysis" -> "تحلیل هوشمند"
             "security" -> "امنیت توکن‌ها"
             "alerts" -> "هشدارها و واچ‌لیست"
             "daily" -> "گزارش روزانه"
-            else -> "تنظیمات پایش"
+            "settings" -> "تنظیمات پایش"
+            else -> "مرکز ماژول‌های ایجنت"
         }
-        addToolCard("DEX GEM  /  AGENT MODULE", "$title\nشبکه Solana  •  دو منبع داده بازار  •  دسترسی فقط‌خواندنی", Color.rgb(119, 221, 176))
+        addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
-            text = "‹  بازگشت به مرکز فرماندهی"
+            text = "‹  بازگشت به همه ماژول‌ها"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.rgb(226, 189, 104))
@@ -1543,11 +1531,43 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(3), dp(8), dp(3), dp(12))
             isClickable = true
             isFocusable = true
-            setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
+            setOnClickListener { openToolPage("modules") }
         }
         root.addView(back)
 
         when (page) {
+            "modules" -> {
+                addToolCard("مرکز عملیات", "همه بخش‌های ربات از اینجا در دسترس‌اند. وضعیت داده‌ها از موتور اصلی خوانده می‌شود؛ هیچ عدد آزمایشی به‌عنوان داده زنده نمایش داده نمی‌شود.")
+                val modules = listOf(
+                    "scanner" to "اسکنر هوشمند  /  دریافت و غربال استخرهای تازه",
+                    "growth" to "رشد بازار  /  نامزدهای دارای مومنتوم",
+                    "analysis" to "تحلیل هوشمند  /  امتیاز و اجزای تحلیل",
+                    "security" to "مرکز امنیت  /  وضعیت GoPlus و ریسک توکن",
+                    "alerts" to "هشدارها و واچ‌لیست  /  قوانین پایش",
+                    "daily" to "گزارش روزانه  /  خلاصه وضعیت نشست",
+                    "settings" to "تنظیمات ایجنت  /  محدودیت‌ها و زمان‌بندی"
+                )
+                modules.forEach { (key, label) ->
+                    val action = TextView(this).apply {
+                        text = "◈  $label     ←"
+                        textSize = 13f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.rgb(226, 189, 104))
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding(dp(16), dp(17), dp(16), dp(17))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(17, 27, 41))
+                            cornerRadius = dp(13).toFloat()
+                            setStroke(dp(1), Color.rgb(54, 70, 88))
+                        }
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { openToolPage(key) }
+                    }
+                    root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+                }
+                addToolCard("قفل اجرای معامله", "اتصال کیف پول، امضای تراکنش و خریدوفروش خودکار در این نسخه غیرفعال است. این مرکز فقط داده را پایش و تحلیل می‌کند.", Color.rgb(255, 190, 90))
+            }
             "scanner" -> {
                 val candidates = latestScoredPools.filter { it.score != null }
                     .sortedWith(compareByDescending<ScoredPool> { it.score ?: -1 }.thenByDescending { it.completeness })
