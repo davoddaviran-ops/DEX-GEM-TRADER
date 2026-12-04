@@ -651,7 +651,7 @@ class MainActivity : AppCompatActivity() {
 
         val liquidity = TextView(this).apply {
             text = "نقدینگی: ${formatUsd(reserve)}"
-            setTextColor(Color.rgb(21, 155, 120))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(10), 0, dp(7))
@@ -720,9 +720,9 @@ class MainActivity : AppCompatActivity() {
         val card = MaterialCardView(this).apply {
             radius = dp(8).toFloat()
             cardElevation = dp(1).toFloat()
-            setCardBackgroundColor(Color.WHITE)
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
             strokeWidth = dp(1)
-            setStrokeColor(Color.rgb(232, 237, 240))
+            setStrokeColor(Color.rgb(43, 59, 77))
             useCompatPadding = true
             setContentPadding(dp(16), dp(15), dp(16), dp(15))
         }
@@ -734,14 +734,14 @@ class MainActivity : AppCompatActivity() {
 
         val title = TextView(this).apply {
             text = name
-            setTextColor(Color.rgb(32, 43, 52))
+            setTextColor(Color.rgb(245, 242, 234))
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
         }
 
         val dexView = TextView(this).apply {
             text = "صرافی: $dex"
-            setTextColor(Color.rgb(132, 145, 154))
+            setTextColor(Color.rgb(156, 170, 187))
             textSize = 12f
             setPadding(0, dp(6), 0, dp(10))
         }
@@ -752,12 +752,12 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Mint: نامشخص"
             }
-            setTextColor(Color.rgb(67, 137, 179))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 11f
             setTextIsSelectable(false)
             setPadding(dp(10), dp(9), dp(10), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(239, 247, 244))
+                setColor(Color.rgb(27, 39, 54))
                 cornerRadius = dp(10).toFloat()
             }
 
@@ -782,7 +782,7 @@ class MainActivity : AppCompatActivity() {
 
         val scoreView = TextView(this).apply {
             text = "امتیاز بازار: $score / 100"
-            setTextColor(Color.rgb(21, 155, 120))
+            setTextColor(Color.rgb(143, 216, 192))
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(12), 0, dp(5))
@@ -792,7 +792,7 @@ class MainActivity : AppCompatActivity() {
             text = "نقدینگی: ${formatUsd(liquidity)}\n" +
                 "حجم یک‌ساعته: ${formatUsd(volume)}\n" +
                 "خریداران: $buyers    |    فروشندگان: $sellers"
-            setTextColor(Color.rgb(76, 89, 99))
+            setTextColor(Color.rgb(207, 216, 226))
             textSize = 13f
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(0, dp(7), 0, dp(9))
@@ -804,7 +804,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "سن استخر: نامشخص"
             }
-            setTextColor(Color.rgb(132, 145, 154))
+            setTextColor(Color.rgb(156, 170, 187))
             textSize = 12f
         }
 
