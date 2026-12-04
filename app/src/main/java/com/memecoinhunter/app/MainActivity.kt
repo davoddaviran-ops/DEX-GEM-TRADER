@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
     private val goPlusSecurityService = GoPlusSecurityService()
     private val securityStatusViews = mutableMapOf<String, MutableList<TextView>>()
     private val securityRetryViews = mutableMapOf<String, MutableList<TextView>>()
-    private val securityChecksInProgress = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val securityChecksInProgress = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private val candidateTierViews = mutableMapOf<String, MutableList<TextView>>()
     private val scoredPoolsByToken = mutableMapOf<String, ScoredPool>()
     private val dataLoading = java.util.concurrent.atomic.AtomicBoolean(false)
