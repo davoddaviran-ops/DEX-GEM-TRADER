@@ -40,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private val executor = Executors.newFixedThreadPool(3)
     private val goPlusSecurityService = GoPlusSecurityService()
     private val securityStatusViews = mutableMapOf<String, MutableList<TextView>>()
+    private val securityRetryViews = mutableMapOf<String, MutableList<TextView>>()
+    private val securityChecksInProgress = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val candidateTierViews = mutableMapOf<String, MutableList<TextView>>()
     private val scoredPoolsByToken = mutableMapOf<String, ScoredPool>()
     private val dataLoading = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -417,6 +419,7 @@ class MainActivity : AppCompatActivity() {
         securityView.text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
         securityView.setPadding(dp(16), dp(4), dp(16), dp(16))
         content.addView(securityView)
+        addSecurityRetryControl(pool.tokenAddress, content)
 
         securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
             .add(securityView)
@@ -435,9 +438,9 @@ class MainActivity : AppCompatActivity() {
 
         details.add(
             if (assessment.status.startsWith("PARTIAL")) {
-                "وضعیت بررسی: بررسی اولیه و ناقص؛ خرید همچنان مسدود"
+                "دریافت GoPlus موفق؛ بررسی اولیه ناقص است و خرید همچنان مسدود است."
             } else {
-                "وضعیت بررسی: تأیید امنیت دریافت نشد؛ خرید مسدود"
+                "دریافت GoPlus موفق، اما داده‌های امنیتی برای ارزیابی کامل کافی نیست؛ خرید مسدود است."
             }
         )
         details.add("تعداد هولدرها: " + (assessment.holderCount?.toString() ?: "نامشخص"))
@@ -501,7 +504,74 @@ class MainActivity : AppCompatActivity() {
                 else Color.rgb(255, 190, 90)
             )
         }
+        securityRetryViews[assessment.tokenAddress]?.forEach {
+            it.visibility = View.GONE
+            it.isEnabled = true
+        }
         updateCandidateTier(assessment.tokenAddress, assessment)
+    }
+
+    private fun addSecurityRetryControl(tokenAddress: String, container: LinearLayout) {
+        val retry = TextView(this).apply {
+            text = "تلاش مجدد بررسی امنیتی"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(4))
+            visibility = View.GONE
+            isClickable = true
+            setOnClickListener {
+                requestSecurityAssessment(tokenAddress, marketGeneration.get())
+            }
+        }
+        container.addView(retry)
+        securityRetryViews.getOrPut(tokenAddress) { mutableListOf() }.add(retry)
+    }
+
+    private fun requestSecurityAssessment(tokenAddress: String, generation: Int) {
+        if (!securityChecksInProgress.add(tokenAddress)) return
+        postUi {
+            securityStatusViews[tokenAddress]?.forEach {
+                it.text = "GoPlus: در حال بررسی مجدد...\\nNOT VERIFIED — BLOCK BUY"
+            }
+            securityRetryViews[tokenAddress]?.forEach {
+                it.text = "در حال تلاش..."
+                it.isEnabled = false
+                it.visibility = View.VISIBLE
+            }
+        }
+        executor.execute {
+            try {
+                val assessment = goPlusSecurityService.fetchAssessment(tokenAddress)
+                if (generation == marketGeneration.get()) {
+                    postUi {
+                        if (generation == marketGeneration.get()) updateSecurityStatus(assessment)
+                    }
+                }
+            } catch (e: Exception) {
+                if (generation == marketGeneration.get()) {
+                    val reason = e.message?.take(160) ?: e.javaClass.simpleName
+                    postUi {
+                        if (generation == marketGeneration.get()) {
+                            securityStatusViews[tokenAddress]?.forEach {
+                                it.text = "GoPlus: دریافت ناموفق\\nعلت: $reason\\nNOT VERIFIED — BLOCK BUY"
+                                it.setTextColor(Color.rgb(255, 120, 100))
+                            }
+                            securityRetryViews[tokenAddress]?.forEach {
+                                it.text = "تلاش مجدد بررسی امنیتی"
+                                it.isEnabled = true
+                                it.visibility = View.VISIBLE
+                            }
+                            candidateTierViews[tokenAddress]?.forEach {
+                                it.text = "سطح ۲ — نیازمند احتیاط\\nدریافت اطلاعات امنیتی ناموفق بود؛ وضعیت تأییدنشده است.\\nخرید همچنان مسدود است."
+                                it.setTextColor(Color.rgb(255, 190, 90))
+                            }
+                        }
+                    }
+                }
+            } finally {
+                securityChecksInProgress.remove(tokenAddress)
+            }
+        }
     }
 
     private fun updateCandidateTier(
@@ -657,6 +727,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, dp(12), 0, 0)
             }
             content.addView(security)
+            addSecurityRetryControl(pool.tokenAddress, content)
             securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
                 .add(security)
 
@@ -753,6 +824,7 @@ class MainActivity : AppCompatActivity() {
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
                     securityStatusViews.clear()
+                    securityRetryViews.clear()
                     marketListContainer?.removeAllViews()
                     poolListContainer?.removeAllViews()
                     scoredPools.forEach {
@@ -772,44 +844,17 @@ class MainActivity : AppCompatActivity() {
                         "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
                         "\nآخرین دریافت موفق: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()) +
                         "\nوضعیت خرید: NOT VERIFIED — BLOCK BUY"
-                    executor.execute {
-                        val topTokens = scoredPools
-                            .asSequence()
-                            .filter { it.score != null }
-                            .map { it.pool.tokenAddress }
-                            .filter { it.isNotBlank() }
-                            .distinct()
-                            .take(5)
-                            .toList()
+                    val topTokens = scoredPools
+                        .asSequence()
+                        .filter { it.score != null }
+                        .map { it.pool.tokenAddress }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .take(5)
+                        .toList()
 
-                        for (tokenAddress in topTokens) {
-                            if (generation != marketGeneration.get()) break
-                            try {
-                                val assessment = goPlusSecurityService.fetchAssessment(tokenAddress)
-                                if (generation == marketGeneration.get()) {
-                                    postUi {
-                                        if (generation == marketGeneration.get()) {
-                                            updateSecurityStatus(assessment)
-                                        }
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                if (generation == marketGeneration.get()) {
-                                    val message = "GoPlus: بررسی ناموفق\n" +
-                                        (e.message ?: "خطای نامشخص") +
-                                        "\nNOT VERIFIED — BLOCK BUY"
-                                    postUi {
-                                        if (generation == marketGeneration.get()) {
-                                            securityStatusViews[tokenAddress]?.forEach { it.text = message }
-                                            candidateTierViews[tokenAddress]?.forEach {
-                                                it.text = "سطح ۲ — نیازمند احتیاط\nبررسی امنیتی دریافت نشد؛ وضعیت تأییدنشده است.\nخرید همچنان مسدود است."
-                                                it.setTextColor(Color.rgb(255, 190, 90))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    topTokens.forEach { tokenAddress ->
+                        requestSecurityAssessment(tokenAddress, generation)
                     }
                 }
                 success = true
