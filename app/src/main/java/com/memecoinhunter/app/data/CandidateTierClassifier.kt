@@ -13,7 +13,7 @@ object CandidateTierClassifier {
         completeness: Int,
         security: TokenSecurityAssessment? = null
     ): CandidateTier {
-        if (score == null || completeness < 60) return CandidateTier.HIGH_RISK
+        if (score == null || completeness < 60 || score < 45) return CandidateTier.HIGH_RISK
 
         // A market score alone must never promote a token when security data
         // has not yet been fetched or is unavailable.
