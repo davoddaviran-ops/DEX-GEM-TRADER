@@ -1206,6 +1206,7 @@ class MainActivity : AppCompatActivity() {
 
         val watchedTokenSnapshot = watchedTokens.toSet()
         val alertsForWatchlistOnly = watchlistAlertsOnly
+        val enabledAlertTypesSnapshot = enabledAlertTypes.toSet()
         executor.execute {
             var success = false
             try {
@@ -1238,7 +1239,7 @@ class MainActivity : AppCompatActivity() {
                     watchedTokenSnapshot,
                     alertsForWatchlistOnly
                 )
-                val marketAlerts = MarketAlertTypeFilter.filter(scopedAlerts, enabledAlertTypes.toSet())
+                val marketAlerts = MarketAlertTypeFilter.filter(scopedAlerts, enabledAlertTypesSnapshot)
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
 
                 postUi {
