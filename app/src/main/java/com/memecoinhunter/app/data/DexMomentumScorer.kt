@@ -4,6 +4,7 @@ import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -23,6 +24,10 @@ class DexMomentumScorer {
         private const val MIN_VALID_METRICS = 4
         private const val MAX_POOL_AGE_SECONDS = 7 * 24 * 60 * 60L
         private const val MAX_FUTURE_SKEW_SECONDS = 5 * 60L
+
+        // Screening heuristics only; these thresholds are not safety guarantees.
+        private const val SEVERE_1H_DRAWDOWN_PERCENT = -15.0
+        private const val NEGATIVE_MOMENTUM_PENALTY_PER_PERCENT = 3.0
     }
 
     private data class Metric(
@@ -116,11 +121,25 @@ class DexMomentumScorer {
             val hasMinimumMarketData =
                 liquidity != null && liquidity.isFinite() && liquidity >= MIN_LIQUIDITY_USD &&
                     volume != null && volume.isFinite() && volume >= MIN_VOLUME_1H_USD
+
+            val priceChange = pool.priceChange1h?.takeIf { it.isFinite() }
+            val severeDrawdown = priceChange != null &&
+                priceChange <= SEVERE_1H_DRAWDOWN_PERCENT
             val eligible = isFreshPool(pool.createdAt) &&
-                hasMinimumMarketData && presentCount >= MIN_VALID_METRICS && totalWeight > 0
+                hasMinimumMarketData && presentCount >= MIN_VALID_METRICS &&
+                totalWeight > 0 && !severeDrawdown
+
             val score = if (eligible) {
-                (weightedTotal / totalWeight).roundToInt().coerceIn(0, 100)
+                val rawScore = (weightedTotal / totalWeight).roundToInt()
+                val downsidePenalty = priceChange
+                    ?.takeIf { it < 0.0 }
+                    ?.let {
+                        (abs(it) * NEGATIVE_MOMENTUM_PENALTY_PER_PERCENT)
+                            .roundToInt()
+                    } ?: 0
+                (rawScore - downsidePenalty).coerceIn(0, 100)
             } else null
+
             ScoredPool(pool, score, completeness, components)
         }.sortedWith(
             compareByDescending<ScoredPool> { it.score ?: -1 }
