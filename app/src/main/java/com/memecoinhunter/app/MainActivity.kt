@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var signalListContainer: LinearLayout? = null
     private var homeSignalsPreviewView: TextView? = null
     private var lastCandidateCount: Int = 0
+    private val watchedTokens = mutableSetOf<String>()
+    private var watchlistOnly = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +97,9 @@ class MainActivity : AppCompatActivity() {
         signalRefreshView = findViewById(R.id.signal_refresh_button)
         signalListContainer = findViewById(R.id.signal_list_container)
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
+        getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
+            .getStringSet("tokens", emptySet())
+            ?.let { watchedTokens.addAll(it) }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -161,6 +166,65 @@ class MainActivity : AppCompatActivity() {
 
     private fun formatUsd(value: Double): String {
         return String.format(Locale.US, "$%,.2f", value)
+    }
+
+    private fun addWatchlistControl(tokenAddress: String, container: LinearLayout) {
+        if (tokenAddress.isBlank()) return
+        val control = TextView(this).apply {
+            text = if (watchedTokens.contains(tokenAddress)) "★ در واچ‌لیست" else "☆ افزودن به واچ‌لیست"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(6))
+            isClickable = true
+            setOnClickListener {
+                if (!watchedTokens.add(tokenAddress)) watchedTokens.remove(tokenAddress)
+                getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
+                    .edit()
+                    .putStringSet("tokens", HashSet(watchedTokens))
+                    .apply()
+                text = if (watchedTokens.contains(tokenAddress)) "★ در واچ‌لیست" else "☆ افزودن به واچ‌لیست"
+                applyMarketWatchlistFilter()
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    if (watchedTokens.contains(tokenAddress)) "به واچ‌لیست اضافه شد" else "از واچ‌لیست حذف شد",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        container.addView(control)
+    }
+
+    private fun addMarketWatchlistFilter() {
+        val container = marketListContainer ?: return
+        val filter = TextView(this).apply {
+            tag = "market_watchlist_filter"
+            text = if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            isClickable = true
+            setOnClickListener {
+                watchlistOnly = !watchlistOnly
+                text = if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
+                applyMarketWatchlistFilter()
+            }
+        }
+        container.addView(filter, 0)
+    }
+
+    private fun applyMarketWatchlistFilter() {
+        val container = marketListContainer ?: return
+        for (index in 0 until container.childCount) {
+            val child = container.getChildAt(index)
+            if (child.tag == "market_watchlist_filter") continue
+            val tokenAddress = child.tag as? String
+            child.visibility = if (!watchlistOnly ||
+                (tokenAddress != null && watchedTokens.contains(tokenAddress))) View.VISIBLE else View.GONE
+        }
+        container.findViewWithTag<TextView>("market_watchlist_filter")?.text =
+            if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
     }
 
     private fun showPoolMessage(message: String) {
@@ -380,6 +444,8 @@ class MainActivity : AppCompatActivity() {
         content.addView(stats)
         content.addView(ageView)
 
+        card.tag = mint
+        addWatchlistControl(mint, content)
         card.addView(content)
 
         val params = LinearLayout.LayoutParams(
@@ -394,6 +460,7 @@ class MainActivity : AppCompatActivity() {
         val pool = scored.pool
         val container = marketListContainer ?: return
         val card = MaterialCardView(this)
+        card.tag = pool.tokenAddress
         card.setCardBackgroundColor(Color.rgb(17, 23, 34))
         card.radius = dp(8).toFloat()
 
@@ -413,6 +480,7 @@ class MainActivity : AppCompatActivity() {
             "Market data completeness: " + scored.completeness + "%"
         text.setPadding(dp(16), dp(16), dp(16), dp(8))
         content.addView(text)
+        addWatchlistControl(pool.tokenAddress, content)
 
         val securityView = TextView(this)
         securityView.setTextColor(Color.rgb(255, 190, 90))
@@ -766,6 +834,7 @@ class MainActivity : AppCompatActivity() {
                 setLineSpacing(dp(4).toFloat(), 1f)
             }
             content.addView(details)
+            addWatchlistControl(pool.tokenAddress, content)
             scoredPoolsByToken[pool.tokenAddress] = scored
             val tierView = TextView(this).apply {
                 textSize = 12f
@@ -802,6 +871,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderMarket(data: JSONObject) {
         val container = marketListContainer ?: return
         container.removeAllViews()
+        addMarketWatchlistFilter()
 
         val pools = data.optJSONArray("pools") ?: JSONArray()
 
@@ -885,11 +955,13 @@ class MainActivity : AppCompatActivity() {
                     securityRetryViews.clear()
                     securityReportViews.clear()
                     marketListContainer?.removeAllViews()
+                    addMarketWatchlistFilter()
                     poolListContainer?.removeAllViews()
                     scoredPools.forEach {
                         addLiveMarketCard(it)
                         addLivePoolCard(it)
                     }
+                    applyMarketWatchlistFilter()
                     poolView?.text = pools.size.toString()
                     statusView?.text = "● اتصال زنده بازار برقرار است"
                     renderSignals(scoredPools)
