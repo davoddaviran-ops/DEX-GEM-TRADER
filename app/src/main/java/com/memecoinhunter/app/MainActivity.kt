@@ -30,6 +30,7 @@ import com.memecoinhunter.app.data.MarketPoolFilter
 import com.memecoinhunter.app.data.MarketSnapshot
 import com.memecoinhunter.app.data.MarketAlert
 import com.memecoinhunter.app.data.MarketAlertEngine
+import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -95,6 +96,7 @@ class MainActivity : AppCompatActivity() {
     private var maxAgeHoursFilter: Double? = null
     private val watchedTokens = mutableSetOf<String>()
     private var watchlistOnly = false
+    private var watchlistAlertsOnly = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +118,8 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
+        watchlistAlertsOnly = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+            .getBoolean("watchlist_alerts_only", false)
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(
@@ -235,6 +239,7 @@ class MainActivity : AppCompatActivity() {
         }
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val thirdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         firstRow.addView(createMarketFilterChip("مرتب‌سازی: امتیاز") {
             marketSortOrder = when (marketSortOrder) {
                 MarketSortOrder.SCORE -> MarketSortOrder.LIQUIDITY
@@ -260,8 +265,20 @@ class MainActivity : AppCompatActivity() {
             maxAgeHoursFilter = nextFilterValue(maxAgeHoursFilter, listOf(null, 24.0, 72.0, 168.0))
             renderFilteredMarketCards()
         }, weightedFilterParams())
+        thirdRow.addView(createMarketFilterChip(if (watchlistAlertsOnly) "هشدارها: فقط واچ‌لیست" else "هشدارها: همه توکن‌ها") {
+            watchlistAlertsOnly = !watchlistAlertsOnly
+            getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE).edit()
+                .putBoolean("watchlist_alerts_only", watchlistAlertsOnly).apply()
+            renderFilteredMarketCards()
+            android.widget.Toast.makeText(
+                this@MainActivity,
+                if (watchlistAlertsOnly) "هشدارها فقط برای واچ‌لیست ثبت می‌شوند" else "هشدارها برای همه توکن‌ها ثبت می‌شوند",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }, weightedFilterParams())
         controls.addView(firstRow)
         controls.addView(secondRow)
+        controls.addView(thirdRow)
         container.addView(controls, 1)
     }
 
@@ -279,6 +296,7 @@ class MainActivity : AppCompatActivity() {
                 label.startsWith("حداقل امتیاز") -> "market_score_control"
                 label.startsWith("نقدینگی") -> "market_liquidity_control"
                 label.startsWith("حجم") -> "market_volume_control"
+                label.startsWith("هشدارها") -> "market_alert_scope_control"
                 else -> "market_age_control"
             }
             setTextColor(Color.rgb(214, 173, 85))
@@ -334,6 +352,8 @@ class MainActivity : AppCompatActivity() {
             "حجم ۱س: ${minVolumeFilter?.let { "$" + it.toLong() } ?: "همه"}"
         container.findViewWithTag<TextView>("market_age_control")?.text =
             "سن استخر: ${maxAgeHoursFilter?.let { "≤ ${it.toInt()}ساعت" } ?: "همه"}"
+        container.findViewWithTag<TextView>("market_alert_scope_control")?.text =
+            if (watchlistAlertsOnly) "هشدارها: فقط واچ‌لیست" else "هشدارها: همه توکن‌ها"
         applyMarketWatchlistFilter()
         marketStatusView?.text =
             "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
@@ -1126,6 +1146,8 @@ class MainActivity : AppCompatActivity() {
         marketStatusView?.text = "در حال دریافت اطلاعات از GeckoTerminal..."
         marketMetaView?.text = ""
 
+        val watchedTokenSnapshot = watchedTokens.toSet()
+        val alertsForWatchlistOnly = watchlistAlertsOnly
         executor.execute {
             var success = false
             try {
@@ -1152,7 +1174,12 @@ class MainActivity : AppCompatActivity() {
 
                 val scoredPools = DexMomentumScorer().scoreAll(pools)
                 val previousSnapshots = loadMarketSnapshots()
-                val marketAlerts = MarketAlertEngine.evaluate(previousSnapshots, scoredPools)
+                val evaluatedAlerts = MarketAlertEngine.evaluate(previousSnapshots, scoredPools)
+                val marketAlerts = MarketAlertScopeFilter.filter(
+                    evaluatedAlerts,
+                    watchedTokenSnapshot,
+                    alertsForWatchlistOnly
+                )
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
 
                 postUi {
