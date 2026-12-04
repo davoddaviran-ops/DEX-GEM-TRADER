@@ -30,6 +30,7 @@ import com.memecoinhunter.app.data.MarketPoolFilter
 import com.memecoinhunter.app.data.MarketSnapshot
 import com.memecoinhunter.app.data.MarketAlert
 import com.memecoinhunter.app.data.MarketAlertEngine
+import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
