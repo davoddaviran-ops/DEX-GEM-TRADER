@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private var homeSignalsPreviewView: TextView? = null
     private var homeDashboardView: TextView? = null
     private var homeAlertsPreviewView: TextView? = null
+    private var homeScannerStatusView: TextView? = null
     private var toolPageContent: LinearLayout? = null
     private var activeToolPage: String = "growth"
     private var lastCandidateCount: Int = 0
@@ -142,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
         homeDashboardView = findViewById(R.id.home_market_dashboard)
         homeAlertsPreviewView = findViewById(R.id.home_alerts_preview)
+        homeScannerStatusView = findViewById(R.id.home_scanner_status)
         toolPageContent = findViewById(R.id.tool_page_content)
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
@@ -587,6 +589,13 @@ class MainActivity : AppCompatActivity() {
             "توکن‌های واچ‌لیست: ${watchedTokens.size} | هشدارهای تازه: ${alerts.size}\n" +
             "برترین امتیاز فعلی: ${top?.let { it.pool.name + " — " + it.score + "/100" } ?: "نامشخص"}\n" +
             "وضعیت خرید: NOT VERIFIED — BLOCK BUY"
+        homeScannerStatusView?.text =
+            "● اسکن زنده بازار فعال است\n" +
+            "آخرین دریافت: $timestamp\n" +
+            "منبع داده: GeckoTerminal و DexScreener\n" +
+            "نامزدهای قابل بررسی: ${scored.size} از ${scoredPools.size} استخر\n" +
+            "رتبه نخست فعلی: ${top?.let { it.pool.name + " (" + it.pool.symbol + ") — " + it.score + "/100" } ?: "هنوز مشخص نیست"}\n" +
+            "این رتبه‌بندی فقط غربال اولیه بازار است؛ تأیید رشد پایدار یا امنیت نیست."
     }
 
     private fun showPoolMessage(message: String) {
@@ -1266,6 +1275,9 @@ class MainActivity : AppCompatActivity() {
         marketMetaView?.text =
             "اطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
+        homeScannerStatusView?.text =
+            "● دریافت تازه ناموفق بود\n" +
+            "داده‌های قبلی به‌عنوان اطلاعات زنده نمایش داده نمی‌شوند. اتصال اینترنت را بررسی و دوباره اسکن کنید."
     }
 
     private fun postUi(action: () -> Unit) {
