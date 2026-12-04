@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        showPreviousCrashReport()
         // Background alert setup must never prevent the main scanner UI from opening.
         // WorkManager initialization can fail on some device configurations; keep launch resilient.
 
@@ -185,6 +186,24 @@ class MainActivity : AppCompatActivity() {
         runCatching { requestNotificationPermissionIfNeeded() }
     }
 
+
+
+    private fun showPreviousCrashReport() {
+        val prefs = getSharedPreferences("dex_gem_crash_report", MODE_PRIVATE)
+        val report = prefs.getString("last_crash", null) ?: return
+        val time = prefs.getLong("crash_time", 0L)
+        val timestamp = if (time > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) else "نامشخص"
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("گزارش خطای اجرای قبلی")
+            .setMessage("زمان: $timestamp\\n\\n$report")
+            .setPositiveButton("کپی گزارش") { _, _ ->
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DEX GEM TRADER crash report", report))
+                android.widget.Toast.makeText(this, "گزارش خطا کپی شد", android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("بستن", null)
+            .show()
+    }
 
     private fun scheduleBackgroundAlertChecks() {
         val constraints = Constraints.Builder()
