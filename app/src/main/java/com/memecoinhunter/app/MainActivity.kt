@@ -106,6 +106,8 @@ class MainActivity : AppCompatActivity() {
     private var homeSignalsPreviewView: TextView? = null
     private var homeDashboardView: TextView? = null
     private var homeAlertsPreviewView: TextView? = null
+    private var toolPageContent: LinearLayout? = null
+    private var activeToolPage: String = "growth"
     private var lastCandidateCount: Int = 0
     private var latestScoredPools: List<ScoredPool> = emptyList()
     private var marketSortOrder = MarketSortOrder.SCORE
@@ -140,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         homeSignalsPreviewView = findViewById(R.id.home_signals_preview)
         homeDashboardView = findViewById(R.id.home_market_dashboard)
         homeAlertsPreviewView = findViewById(R.id.home_alerts_preview)
+        toolPageContent = findViewById(R.id.tool_page_content)
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
@@ -1421,26 +1424,131 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMoreMenu() {
         val options = arrayOf(
-            "واچ‌لیست و استخرهای ذخیره‌شده",
-            "شکار توکن‌های تازه",
-            "سیگنال‌ها و هشدارها",
-            "بررسی امنیت توکن‌ها",
-            "گزارش وضعیت روزانه",
-            "تنظیمات پایش خودکار"
+            "رشد بازار",
+            "تحلیل هوشمند",
+            "امنیت توکن‌ها",
+            "هشدارها",
+            "گزارش روزانه",
+            "تنظیمات پایش"
         )
+        val pages = arrayOf("growth", "analysis", "security", "alerts", "daily", "settings")
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("منوی ابزارها")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> findViewById<View>(R.id.nav_pools)?.performClick()
-                    1 -> findViewById<View>(R.id.nav_market)?.performClick()
-                    2, 3 -> findViewById<View>(R.id.nav_signals)?.performClick()
-                    4 -> showDailyStatusReport()
-                    5 -> showMonitoringSettings()
-                }
-            }
+            .setTitle("ابزارهای حرفه‌ای")
+            .setItems(options) { _, which -> openToolPage(pages[which]) }
             .setNegativeButton("بستن", null)
             .show()
+    }
+
+    private fun openToolPage(page: String) {
+        activeToolPage = page
+        val pageIds = intArrayOf(R.id.page_home, R.id.page_market, R.id.page_pools, R.id.page_signals, R.id.page_tools)
+        pageIds.forEach { id ->
+            findViewById<View>(id)?.visibility =
+                if (id == R.id.page_tools) View.VISIBLE else View.GONE
+        }
+        renderToolPage(page)
+        val navIds = intArrayOf(R.id.nav_home, R.id.nav_market, R.id.nav_pools, R.id.nav_signals)
+        val iconIds = intArrayOf(R.id.nav_home_icon, R.id.nav_market_icon, R.id.nav_pools_icon, R.id.nav_signals_icon)
+        val labelIds = intArrayOf(R.id.nav_home_label, R.id.nav_market_label, R.id.nav_pools_label, R.id.nav_signals_label)
+        for (i in navIds.indices) {
+            findViewById<TextView>(iconIds[i])?.setTextColor(Color.parseColor("#929CA5"))
+            findViewById<TextView>(labelIds[i])?.setTextColor(Color.parseColor("#929CA5"))
+            findViewById<View>(navIds[i])?.background = null
+        }
+    }
+
+    private fun addToolText(container: LinearLayout, value: String, size: Float = 13f, color: Int = Color.rgb(235, 232, 224), bold: Boolean = false) {
+        val view = TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+        }
+        container.addView(view)
+    }
+
+    private fun addToolCard(title: String, body: String, accent: Int = Color.rgb(214, 173, 85)) {
+        val root = toolPageContent ?: return
+        val card = MaterialCardView(this).apply {
+            radius = dp(10).toFloat()
+            cardElevation = dp(1).toFloat()
+            setCardBackgroundColor(Color.rgb(17, 23, 34))
+            useCompatPadding = true
+            setContentPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        addToolText(content, title, 14f, accent, true)
+        addToolText(content, body, 12f)
+        card.addView(content)
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.bottomMargin = dp(9)
+        root.addView(card, params)
+    }
+
+    private fun renderToolPage(page: String) {
+        val root = toolPageContent ?: return
+        root.removeAllViews()
+        val title = when (page) {
+            "growth" -> "رشد بازار"
+            "analysis" -> "تحلیل هوشمند"
+            "security" -> "امنیت توکن‌ها"
+            "alerts" -> "هشدارها و واچ‌لیست"
+            "daily" -> "گزارش روزانه"
+            else -> "تنظیمات پایش"
+        }
+        addToolText(root, title, 21f, Color.rgb(245, 242, 234), true)
+        addToolText(root, "شبکه Solana  •  داده‌های زنده دو منبع  •  حالت فقط‌خواندنی", 11f, Color.rgb(184, 179, 167))
+        addToolText(root, "‹ بازگشت به داشبورد", 12f, Color.rgb(214, 173, 85), true)
+        root.getChildAt(root.childCount - 1).setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
+
+        when (page) {
+            "growth" -> {
+                val candidates = latestScoredPools.filter { it.score != null }
+                    .sortedWith(compareByDescending<ScoredPool> { it.score ?: -1 }.thenByDescending { it.completeness })
+                addToolCard("منطق این صفحه", "نامزدها بر اساس امتیاز حرکت بازار و کامل بودن داده مرتب می‌شوند. داده فعلی برای اثبات «رشد پایدار» در بازه‌های زمانی متعدد کافی نیست؛ بنابراین این صفحه نامزد رشد اولیه را نشان می‌دهد، نه پیش‌بینی یا سیگنال خرید.")
+                if (candidates.isEmpty()) addToolCard("هنوز نامزدی وجود ندارد", "پس از دریافت داده کافی از منابع بازار، نامزدهای واجد شرایط اینجا نمایش داده می‌شوند.")
+                candidates.take(20).forEachIndexed { index, item ->
+                    val p = item.pool
+                    addToolCard("${index + 1}. ${p.name} (${p.symbol})  •  امتیاز ${item.score}/100",
+                        "نقدینگی: ${p.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"}\nحجم ۱س: ${p.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"}\nتغییر قیمت ۱س: ${p.priceChange1h?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"}\nکامل بودن داده: ${item.completeness}٪\nنتیجه: نامزد بررسی؛ پایداری رشد هنوز تأیید نشده.")
+                }
+            }
+            "analysis" -> {
+                addToolCard("نحوه امتیازدهی", "امتیاز از داده‌های حجم، معامله‌گران یکتا، نقدینگی، حرکت قیمت و فشار خرید محاسبه می‌شود. مؤلفه‌ای که داده معتبر ندارد، خالی می‌ماند و به‌عنوان امتیاز مثبت فرض نمی‌شود.")
+                val labels = mapOf("volume_1h" to "حجم یک‌ساعته", "unique_traders" to "معامله‌گران یکتا", "liquidity" to "نقدینگی", "price_momentum" to "مومنتوم قیمت", "buy_pressure" to "فشار خرید")
+                latestScoredPools.filter { it.score != null }.take(15).forEach { item ->
+                    val lines = item.componentScores.entries.joinToString("\n") { (key, value) ->
+                        "${labels[key] ?: key}: ${value?.let { "$it/100" } ?: "داده موجود نیست"}"
+                    }
+                    addToolCard("${item.pool.name}  •  امتیاز کل ${item.score}/100", "$lines\nکامل بودن داده: ${item.completeness}٪")
+                }
+                if (latestScoredPools.none { it.score != null }) addToolCard("در انتظار داده", "پس از اسکن موفق و وجود حداقل داده‌های معتبر، تحلیل هر توکن نمایش داده می‌شود.")
+            }
+            "security" -> {
+                addToolCard("هشدار مهم", "بررسی خودکار اولیه جایگزین ممیزی قرارداد نیست. وضعیت تأییدنشده به معنی امن بودن نیست؛ خرید در تمام حالت‌ها مسدود باقی می‌ماند.")
+                latestScoredPools.filter { it.score != null }.take(5).forEach { item ->
+                    addToolCard("${item.pool.name} (${item.pool.symbol})", "وضعیت فعلی: NOT VERIFIED — BLOCK BUY\nآدرس: ${item.pool.tokenAddress}\nبرای جزئیات گزارش GoPlus و دلایل ناقص بودن بررسی، کارت همین توکن را در صفحه سیگنال‌ها باز کنید.")
+                }
+                if (latestScoredPools.isEmpty()) addToolCard("توکنی برای بررسی نیست", "پس از اسکن بازار، توکن‌های منتخب در این بخش فهرست می‌شوند.")
+            }
+            "alerts" -> {
+                addToolCard("وضعیت واچ‌لیست", "تعداد آدرس‌های ذخیره‌شده: ${watchedTokens.size}\nفیلتر هشدار فقط واچ‌لیست: ${if (watchlistAlertsOnly) "فعال" else "غیرفعال"}\nانواع هشدار فعال: ${enabledAlertTypes.size} از ${MarketAlertType.values().size}")
+                addToolCard("قواعد هشدار", "افزایش حجم یک‌ساعته، افت شدید قیمت، کاهش نقدینگی و تغییر محسوس امتیاز بررسی می‌شوند. هشدارها فقط پس از وجود snapshot قبلی و داده جدید قابل مقایسه‌اند.")
+                addToolCard("آخرین وضعیت اسکن", "تعداد استخرهای دریافت‌شده: ${latestScoredPools.size}\nنامزدهای امتیازدار: ${latestScoredPools.count { it.score != null }}\nبرای مدیریت واچ‌لیست از صفحه سیگنال‌ها استفاده کنید.")
+            }
+            "daily" -> {
+                addToolCard("خلاصه نشست فعلی", "زمان تهیه: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}\nشبکه: Solana\nاستخرهای آخرین اسکن: ${latestScoredPools.size}\nنامزدهای امتیازدار: ${latestScoredPools.count { it.score != null }}\nآدرس‌های واچ‌لیست: ${watchedTokens.size}")
+                addToolCard("محدودیت گزارش", "این نسخه خلاصه نشست جاری را ارائه می‌کند. آرشیو تاریخی روزانه و مقایسه روزبه‌روز هنوز پیاده‌سازی نشده است؛ بنابراین آمار تاریخی نمایش داده نمی‌شود.")
+            }
+            else -> {
+                addToolCard("پایش در پیش‌زمینه", "بازه هدف: ۶۰ ثانیه هنگام باز بودن برنامه. اجرای واقعی تابع وضعیت برنامه، شبکه و منابع دستگاه است.")
+                addToolCard("پایش پس‌زمینه", "WorkManager با حداقل بازه ۱۵ دقیقه اجرا می‌شود؛ اندروید ممکن است به‌دلیل باتری و محدودیت‌های سیستم اجرای آن را به تعویق بیندازد.")
+                addToolCard("حالت امنیتی", "شبکه: Solana\nدسترسی داده: فقط خواندن\nذخیره کلید خصوصی یا عبارت بازیابی: انجام نمی‌شود\nخرید، امضا و ارسال تراکنش: قفل و غیرفعال")
+                addToolCard("تنظیمات هشدار", "انواع هشدار و فیلتر واچ‌لیست از کنترل‌های صفحه بازار قابل تنظیم هستند. هیچ تنظیمی در این صفحه مجوز معامله ایجاد نمی‌کند.")
+            }
+        }
     }
 
     private fun showDailyStatusReport() {
@@ -1476,6 +1584,10 @@ class MainActivity : AppCompatActivity() {
 
     fun navigateToPage(view: View) {
         val page = view.tag?.toString() ?: return
+        if (page == "more") {
+            showMoreMenu()
+            return
+        }
 
         val selectedPage = when (page) {
             "home" -> R.id.page_home
@@ -1487,7 +1599,7 @@ class MainActivity : AppCompatActivity() {
 
         val pageIds = intArrayOf(
             R.id.page_home, R.id.page_market,
-            R.id.page_pools, R.id.page_signals
+            R.id.page_pools, R.id.page_signals, R.id.page_tools
         )
         for (id in pageIds) {
             findViewById<View>(id)?.visibility =
