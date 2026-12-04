@@ -17,7 +17,7 @@ class DexGemApplication : Application() {
                     .edit()
                     .putString("last_crash", "Thread: ${thread.name}\n${writer}")
                     .putLong("crash_time", System.currentTimeMillis())
-                    .apply()
+                    .commit()
                 Log.e("DEX_GEM_CRASH", "Uncaught application crash", error)
             } catch (_: Throwable) {
             }
