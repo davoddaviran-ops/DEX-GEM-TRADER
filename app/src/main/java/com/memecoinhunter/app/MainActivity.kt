@@ -531,7 +531,7 @@ class MainActivity : AppCompatActivity() {
         if (!securityChecksInProgress.add(tokenAddress)) return
         postUi {
             securityStatusViews[tokenAddress]?.forEach {
-                it.text = "GoPlus: در حال بررسی مجدد...\\nNOT VERIFIED — BLOCK BUY"
+                it.text = "GoPlus: در حال بررسی مجدد...\nNOT VERIFIED — BLOCK BUY"
             }
             securityRetryViews[tokenAddress]?.forEach {
                 it.text = "در حال تلاش..."
@@ -553,7 +553,7 @@ class MainActivity : AppCompatActivity() {
                     postUi {
                         if (generation == marketGeneration.get()) {
                             securityStatusViews[tokenAddress]?.forEach {
-                                it.text = "GoPlus: دریافت ناموفق\\nعلت: $reason\\nNOT VERIFIED — BLOCK BUY"
+                                it.text = "GoPlus: دریافت ناموفق\nعلت: $reason\nNOT VERIFIED — BLOCK BUY"
                                 it.setTextColor(Color.rgb(255, 120, 100))
                             }
                             securityRetryViews[tokenAddress]?.forEach {
@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
                                 it.visibility = View.VISIBLE
                             }
                             candidateTierViews[tokenAddress]?.forEach {
-                                it.text = "سطح ۲ — نیازمند احتیاط\\nدریافت اطلاعات امنیتی ناموفق بود؛ وضعیت تأییدنشده است.\\nخرید همچنان مسدود است."
+                                it.text = "سطح ۲ — نیازمند احتیاط\nدریافت اطلاعات امنیتی ناموفق بود؛ وضعیت تأییدنشده است.\nخرید همچنان مسدود است."
                                 it.setTextColor(Color.rgb(255, 190, 90))
                             }
                         }
