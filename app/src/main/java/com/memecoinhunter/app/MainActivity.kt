@@ -407,7 +407,7 @@ class MainActivity : AppCompatActivity() {
             "Liquidity: " + (pool.liquidityUsd?.toString() ?: "NOT VERIFIED") + "\n" +
             "Volume 1h: " + (pool.volume1hUsd?.toString() ?: "NOT VERIFIED") + "\n" +
             "Market Momentum Score: " + scoreText + "/100\n" +
-            "Data completeness: " + scored.completeness + "%"
+            "Market data completeness: " + scored.completeness + "%"
         text.setPadding(dp(16), dp(16), dp(16), dp(8))
         content.addView(text)
 
@@ -628,7 +628,7 @@ class MainActivity : AppCompatActivity() {
                 text = pool.name + " (" + pool.symbol + ")\n" +
                     "وضعیت: نامزد بررسی بازار — نه سیگنال خرید\n" +
                     "امتیاز حرکت بازار: " + score + " / 100\n" +
-                    "کامل بودن داده‌ها: " + scored.completeness + "%\n" +
+                    "کامل بودن داده‌های بازار: " + scored.completeness + "%\n" +
                     "نقدینگی: " + (pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
                     "حجم یک‌ساعته: " + (pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
                     "تغییر قیمت یک‌ساعته: " + priceChange + "\n" +
