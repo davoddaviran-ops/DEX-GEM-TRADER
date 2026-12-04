@@ -1523,7 +1523,7 @@ class MainActivity : AppCompatActivity() {
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
-            text = "‹  بازگشت به مرکز فرماندهی"
+            text = "‹  بازگشت به همه ماژول‌ها"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.rgb(226, 189, 104))
@@ -1531,7 +1531,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(3), dp(8), dp(3), dp(12))
             isClickable = true
             isFocusable = true
-            setOnClickListener { findViewById<View>(R.id.nav_home)?.performClick() }
+            setOnClickListener { openToolPage("modules") }
         }
         root.addView(back)
 
