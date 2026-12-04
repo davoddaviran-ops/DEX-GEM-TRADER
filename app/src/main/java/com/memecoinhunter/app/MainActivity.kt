@@ -1444,7 +1444,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDailyStatusReport() {
-        val verified = latestScoredPools.count { it.securityAssessment?.status == "VERIFIED" }
+        val verified = latestScoredPools.count { it.securityStatus == "VERIFIED" }
         val message = buildString {
             append("شبکه: Solana\\n")
             append("نامزدهای فعلی: ${latestScoredPools.size}\\n")
