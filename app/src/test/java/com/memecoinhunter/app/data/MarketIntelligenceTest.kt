@@ -94,6 +94,29 @@ class MarketIntelligenceTest {
     }
 
     @Test
+    fun alertTypeFilterKeepsOnlyEnabledCategories() {
+        val old = scored("TOKEN", score = 50, liquidity = 20_000.0, volume = 2_000.0, change = 0.0)
+        val current = scored("TOKEN", score = 70, liquidity = 14_000.0, volume = 4_000.0, change = -12.0)
+        val allAlerts = MarketAlertEngine.evaluate(MarketAlertEngine.snapshot(listOf(old)), listOf(current))
+        val filtered = MarketAlertTypeFilter.filter(
+            allAlerts,
+            setOf(MarketAlertType.VOLUME_SURGE, MarketAlertType.PRICE_DRAWDOWN)
+        )
+        assertEquals(
+            setOf(MarketAlertType.VOLUME_SURGE, MarketAlertType.PRICE_DRAWDOWN),
+            filtered.map { it.type }.toSet()
+        )
+    }
+
+    @Test
+    fun emptyAlertTypeSelectionDisablesAllCategories() {
+        val old = scored("TOKEN", volume = 2_000.0)
+        val current = scored("TOKEN", volume = 4_000.0)
+        val allAlerts = MarketAlertEngine.evaluate(MarketAlertEngine.snapshot(listOf(old)), listOf(current))
+        assertTrue(MarketAlertTypeFilter.filter(allAlerts, emptySet()).isEmpty())
+    }
+
+    @Test
     fun firstSnapshotDoesNotGenerateAlerts() {
         val current = scored("NEW")
         assertTrue(MarketAlertEngine.evaluate(emptyMap(), listOf(current)).isEmpty())
