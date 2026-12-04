@@ -1519,6 +1519,7 @@ class MainActivity : AppCompatActivity() {
             "alerts" -> "هشدارها و واچ‌لیست"
             "daily" -> "گزارش روزانه"
             "settings" -> "تنظیمات پایش"
+            "wallet" -> "مدیریت کیف پول"
             else -> "مرکز ماژول‌های ایجنت"
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
@@ -1545,7 +1546,8 @@ class MainActivity : AppCompatActivity() {
                     "security" to "مرکز امنیت  /  وضعیت GoPlus و ریسک توکن",
                     "alerts" to "هشدارها و واچ‌لیست  /  قوانین پایش",
                     "daily" to "گزارش روزانه  /  خلاصه وضعیت نشست",
-                    "settings" to "تنظیمات ایجنت  /  محدودیت‌ها و زمان‌بندی"
+                    "settings" to "تنظیمات ایجنت  /  محدودیت‌ها و زمان‌بندی",
+                    "wallet" to "کیف پول  /  MetaMask و Trust Wallet؛ اتصال امن در مرحله بعد"
                 )
                 modules.forEach { (key, label) ->
                     val action = TextView(this).apply {
@@ -1635,6 +1637,13 @@ class MainActivity : AppCompatActivity() {
                     addToolCard("${item.pool.name} (${item.pool.symbol})", "وضعیت فعلی: NOT VERIFIED — BLOCK BUY\nآدرس: ${item.pool.tokenAddress}\nبرای جزئیات گزارش GoPlus و دلایل ناقص بودن بررسی، کارت همین توکن را در صفحه سیگنال‌ها باز کنید.")
                 }
                 if (latestScoredPools.isEmpty()) addToolCard("توکنی برای بررسی نیست", "پس از اسکن بازار، توکن‌های منتخب در این بخش فهرست می‌شوند.")
+            }
+            "wallet" -> {
+                addToolCard("اتصال کیف پول", "این بخش در حال آماده‌سازی رابط اتصال امن است. اتصال واقعی MetaMask و Trust Wallet هنوز فعال نشده و هیچ آدرسی از شما دریافت نمی‌شود.")
+                addToolCard("MetaMask", "اتصال از طریق کیف پول رسمی و تأییدشده؛ بدون وارد کردن عبارت بازیابی یا کلید خصوصی در DEX GEM TRADER.\nوضعیت: در مرحله طراحی")
+                addToolCard("Trust Wallet", "اتصال از طریق کیف پول رسمی و تأییدشده؛ بدون وارد کردن عبارت بازیابی یا کلید خصوصی در DEX GEM TRADER.\nوضعیت: در مرحله طراحی")
+                addToolCard("حفاظت دارایی", "کلید خصوصی و عبارت بازیابی هرگز نباید در این برنامه وارد یا ذخیره شوند. هر تراکنش احتمالی در آینده باید فقط داخل کیف پول و با تأیید صریح شما امضا شود.")
+                addToolCard("وضعیت معاملات", "مشاهده داده‌ها: فقط‌خواندنی\nامضای تراکنش: قفل\nخریدوفروش خودکار: غیرفعال\nارسال تراکنش: غیرفعال", Color.rgb(255, 190, 90))
             }
             "alerts" -> {
                 addToolCard("وضعیت واچ‌لیست", "تعداد آدرس‌های ذخیره‌شده: ${watchedTokens.size}\nفیلتر هشدار فقط واچ‌لیست: ${if (watchlistAlertsOnly) "فعال" else "غیرفعال"}\nانواع هشدار فعال: ${enabledAlertTypes.size} از ${MarketAlertType.values().size}")
