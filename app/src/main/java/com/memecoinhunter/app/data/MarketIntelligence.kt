@@ -1,7 +1,6 @@
 package com.memecoinhunter.app.data
 
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
@@ -22,7 +21,6 @@ object MarketPoolFilter {
     fun apply(
         pools: List<ScoredPool>,
         config: MarketFilterConfig,
-        watchedTokens: Set<String> = emptySet(),
         nowMillis: Long = System.currentTimeMillis()
     ): List<ScoredPool> {
         val filtered = pools.filter { scored ->
