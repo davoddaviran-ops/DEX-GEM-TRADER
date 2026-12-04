@@ -589,6 +589,22 @@
         </ScrollView>
     </FrameLayout>
 
+        <ScrollView
+            android:id="@+id/page_tools"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            android:fillViewport="true"
+            android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/tool_page_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:layoutDirection="rtl" />
+        </ScrollView>
+
     <!-- Flat exchange-style bottom navigation -->
     <LinearLayout
         android:layout_width="match_parent"
