@@ -42,7 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="اسکنر هوشمند دارایی‌های دیجیتال"
+                android:text="AUTONOMOUS SOLANA AGENT"
                 android:textColor="#B8B3A7"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -53,7 +53,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="#292316"
-            android:text="● نسخه آزمایشی"
+            android:text="AI AGENT  /  2.10"
             android:textColor="#D6AD55"
             android:textSize="11sp"
             android:textStyle="bold" />
