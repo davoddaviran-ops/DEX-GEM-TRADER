@@ -43,8 +43,15 @@ android {
                     else keystoreProps.getProperty("storePassword")
                 keyAlias = if (hasEnvSigning) envSigning["keyAlias"]!!
                     else keystoreProps.getProperty("keyAlias")
-                keyPassword = if (hasEnvSigning) envSigning["keyPassword"]!!
+                // PKCS12 stores the private-key entry with the keystore password.
+                // Keep the separate key password only for JKS stores.
+                keyPassword = if ((System.getenv("ANDROID_KEYSTORE_TYPE") ?: "PKCS12").equals("PKCS12", ignoreCase = true)) {
+                    if (hasEnvSigning) envSigning["storePassword"]!!
+                    else keystoreProps.getProperty("storePassword")
+                } else {
+                    if (hasEnvSigning) envSigning["keyPassword"]!!
                     else keystoreProps.getProperty("keyPassword")
+                }
             }
         }
     }
