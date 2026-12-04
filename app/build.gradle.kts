@@ -60,8 +60,8 @@ android {
         applicationId = "com.memecoinhunter.app"
         minSdk = 21
         targetSdk = 36
-        versionCode = 15
-        versionName = "2.6"
+        versionCode = 16
+        versionName = "2.7"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -98,7 +98,6 @@ android {
             resources.pickFirsts.add("commonMain/default/linkdata/root_package/0_.knm")
             resources.pickFirsts.add("commonMain/default/linkdata/module")
             resources.pickFirsts.add("commonMain/default/linkdata/package_androidx/0_androidx.knm")
-            resources.pickFirsts.add("META-INF/kotlin-project-structure-metadata.json")
             resources.merges.add("commonMain/default/manifest")
             resources.merges.add("nonJvmMain/default/manifest")
             resources.merges.add("nativeMain/default/manifest")
