@@ -60,8 +60,8 @@ android {
         applicationId = "com.memecoinhunter.app"
         minSdk = 21
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.1"
+        versionCode = 11
+        versionName = "2.2"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -135,6 +135,7 @@ dependencies {
     implementation(libs.android.material)
     implementation(libs.androidx.startup.runtime)
     implementation(libs.androidx.interpolator)
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
 }
