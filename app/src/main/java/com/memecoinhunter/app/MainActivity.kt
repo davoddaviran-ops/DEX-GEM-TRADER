@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.memecoinhunter.app.databinding.ActivityMainBinding
 import com.memecoinhunter.app.data.DexMarketService
+import com.memecoinhunter.app.data.DexScreenerService
 import com.memecoinhunter.app.data.DexPoolParser
 import com.memecoinhunter.app.data.DexMomentumScorer
 import com.memecoinhunter.app.data.DexPool
