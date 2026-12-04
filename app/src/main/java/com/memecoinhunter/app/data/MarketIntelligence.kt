@@ -44,26 +44,26 @@ object MarketPoolFilter {
             MarketSortOrder.VOLUME -> filtered.sortedByDescending {
                 it.pool.volume1hUsd?.takeIf { value -> value.isFinite() } ?: -1.0
             }
-            MarketSortOrder.NEWEST -> filtered.sortedByDescending { it.pool.createdAt }
+            MarketSortOrder.NEWEST -> filtered.sortedBy { poolAgeHours(it.pool.createdAt, nowMillis) ?: Double.MAX_VALUE }
         }
     }
 
     private fun poolAgeHours(createdAt: String, nowMillis: Long): Double? {
-        if (createdAt.isBlank()) return null
-        val formats = listOf(
+        val match = Regex(
+            """^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d+))?Z$"""
+        ).matchEntire(createdAt) ?: return null
+        val fraction = match.groupValues[2].padEnd(3, '0').take(3)
+        val normalized = match.groupValues[1] + "." + fraction + "Z"
+        val parser = SimpleDateFormat(
             "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'"
-        )
-        for (pattern in formats) {
-            val parser = SimpleDateFormat(pattern, Locale.US).apply {
-                isLenient = false
-                timeZone = TimeZone.getTimeZone("UTC")
-            }
-            val date = runCatching { parser.parse(createdAt) }.getOrNull() ?: continue
-            val age = (nowMillis - date.time) / 3_600_000.0
-            if (age >= -0.0834) return age.coerceAtLeast(0.0)
+            Locale.US
+        ).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
         }
-        return null
+        val date = runCatching { parser.parse(normalized) }.getOrNull() ?: return null
+        val age = (nowMillis - date.time) / 3_600_000.0
+        return if (age >= -0.0834) age.coerceAtLeast(0.0) else null
     }
 }
 
