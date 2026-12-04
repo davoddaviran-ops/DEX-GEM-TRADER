@@ -170,3 +170,11 @@ object MarketAlertEngine {
         return alerts
     }
 }
+
+
+object MarketAlertTypeFilter {
+    fun filter(
+        alerts: List<MarketAlert>,
+        enabledTypes: Set<MarketAlertType>
+    ): List<MarketAlert> = alerts.filter { it.type in enabledTypes }
+}
