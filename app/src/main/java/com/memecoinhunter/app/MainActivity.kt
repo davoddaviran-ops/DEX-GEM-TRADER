@@ -47,6 +47,17 @@ class MainActivity : AppCompatActivity() {
     private val marketGeneration = java.util.concurrent.atomic.AtomicInteger(0)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Refresh market data every 60 seconds while the app is in the foreground.
+    private val autoRefreshIntervalMs = 60_000L
+    @Volatile private var autoRefreshEnabled = false
+    private val autoRefreshRunnable = object : Runnable {
+        override fun run() {
+            if (!autoRefreshEnabled || isFinishing || isDestroyed) return
+            refreshMarketOnly()
+            mainHandler.postDelayed(this, autoRefreshIntervalMs)
+        }
+    }
+
     private var statusView: TextView? = null
     private var poolView: TextView? = null
     private var approvedView: TextView? = null
@@ -817,6 +828,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        autoRefreshEnabled = true
+        mainHandler.removeCallbacks(autoRefreshRunnable)
+        mainHandler.postDelayed(autoRefreshRunnable, autoRefreshIntervalMs)
+    }
+
+    override fun onPause() {
+        autoRefreshEnabled = false
+        mainHandler.removeCallbacks(autoRefreshRunnable)
+        super.onPause()
     }
 
     private fun fetchData() {
