@@ -23,6 +23,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.EditText
+import android.text.InputType
 import com.memecoinhunter.app.databinding.ActivityMainBinding
 import com.memecoinhunter.app.data.DexMarketService
 import com.memecoinhunter.app.data.DexScreenerService
@@ -45,6 +47,8 @@ import com.memecoinhunter.app.data.MarketAlertTypeFilter
 import com.memecoinhunter.app.data.BackgroundMarketAlertWorker
 import com.memecoinhunter.app.data.MarketAlertNotifications
 import com.memecoinhunter.app.data.MarketAlertScopeFilter
+import com.memecoinhunter.app.data.PositionMath
+import com.memecoinhunter.app.data.isValidSolanaAddress
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -1507,6 +1511,233 @@ class MainActivity : AppCompatActivity() {
         root.addView(card, params)
     }
 
+
+    private fun loadPositionRecords(): JSONArray {
+        val raw = getSharedPreferences("dex_gem_positions", MODE_PRIVATE)
+            .getString("records", "[]") ?: "[]"
+        return runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+    }
+
+    private fun savePositionRecords(records: JSONArray) {
+        getSharedPreferences("dex_gem_positions", MODE_PRIVATE)
+            .edit()
+            .putString("records", records.toString())
+            .apply()
+    }
+
+    private fun currentPositionPrice(tokenAddress: String): Double? =
+        latestScoredPools.firstOrNull {
+            it.pool.tokenAddress.equals(tokenAddress, ignoreCase = true)
+        }?.pool?.priceUsd?.takeIf { it.isFinite() && it > 0.0 }
+
+    private fun positionInput(hintText: String, inputTypeValue: Int): EditText =
+        EditText(this).apply {
+            hint = hintText
+            inputType = inputTypeValue
+            textSize = 14f
+            setSingleLine(true)
+            setTextColor(Color.rgb(245, 242, 234))
+            setHintTextColor(Color.rgb(146, 156, 169))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(8, 12, 19))
+                cornerRadius = dp(9).toFloat()
+                setStroke(dp(1), Color.rgb(54, 70, 88))
+            }
+        }
+
+    private fun positionActionButton(label: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(17, 23, 34))
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(214, 173, 85))
+                cornerRadius = dp(10).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+
+    private fun openSimulatedPositionDialog() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val textType = InputType.TYPE_CLASS_TEXT
+        val decimalType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val name = positionInput("نام توکن", textType)
+        val symbol = positionInput("نماد توکن (مثلاً GEM)", textType)
+        val address = positionInput("آدرس Mint توکن سولانا", textType)
+        val quantity = positionInput("تعداد توکن", decimalType)
+        val entry = positionInput("قیمت ورود به دلار", decimalType)
+        val stop = positionInput("حد ضرر (USD)", decimalType)
+        val target = positionInput("حد سود (USD)", decimalType)
+        listOf(name, symbol, address, quantity, entry, stop, target).forEach { field ->
+            form.addView(field, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(9) })
+        }
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("ثبت پوزیشن آزمایشی")
+            .setMessage("این فرم فقط یک رکورد محلی برای پایش می‌سازد؛ هیچ سفارش یا تراکنشی ارسال نمی‌شود.")
+            .setView(form)
+            .setNegativeButton("انصراف", null)
+            .setPositiveButton("ثبت پوزیشن", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val qty = quantity.text.toString().trim().toDoubleOrNull()
+                val entryPrice = entry.text.toString().trim().toDoubleOrNull()
+                val stopPrice = stop.text.toString().trim().toDoubleOrNull()
+                val targetPrice = target.text.toString().trim().toDoubleOrNull()
+                val tokenName = name.text.toString().trim()
+                val tokenSymbol = symbol.text.toString().trim()
+                val mint = address.text.toString().trim()
+                val valid = tokenName.isNotBlank() && tokenSymbol.isNotBlank() &&
+                    isValidSolanaAddress(mint) && qty != null && entryPrice != null &&
+                    stopPrice != null && targetPrice != null &&
+                    PositionMath.isValidLongPlan(qty, entryPrice, stopPrice, targetPrice)
+                if (!valid) {
+                    android.widget.Toast.makeText(
+                        this,
+                        "اطلاعات را بررسی کن؛ آدرس سولانا و ترتیب حد ضرر < ورود < حد سود الزامی است.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@setOnClickListener
+                }
+                val records = loadPositionRecords()
+                records.put(JSONObject().apply {
+                    put("id", java.util.UUID.randomUUID().toString())
+                    put("tokenName", tokenName)
+                    put("symbol", tokenSymbol)
+                    put("tokenAddress", mint)
+                    put("quantity", qty!!)
+                    put("entryPrice", entryPrice!!)
+                    put("stopLoss", stopPrice!!)
+                    put("takeProfit", targetPrice!!)
+                    put("status", "OPEN")
+                    put("openedAt", System.currentTimeMillis())
+                })
+                savePositionRecords(records)
+                renderPositionsPage()
+                android.widget.Toast.makeText(this, "پوزیشن آزمایشی ثبت شد؛ معامله‌ای انجام نشد.", android.widget.Toast.LENGTH_LONG).show()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun closeSimulatedPosition(positionId: String) {
+        val records = loadPositionRecords()
+        val record = (0 until records.length())
+            .mapNotNull { index -> records.optJSONObject(index) }
+            .firstOrNull { it.optString("id") == positionId && it.optString("status") == "OPEN" }
+            ?: return
+        val livePrice = currentPositionPrice(record.optString("tokenAddress"))
+        val exitInput = positionInput("قیمت خروج به دلار", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        if (livePrice != null) exitInput.setText(livePrice.toString())
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("بستن پوزیشن آزمایشی")
+            .setMessage(if (livePrice != null) "قیمت فعلی از آخرین اسکن بازار پیش‌پر شده است؛ در صورت نیاز اصلاح کن." else "قیمت زنده این توکن در آخرین اسکن موجود نیست؛ قیمت خروج را دستی وارد کن.")
+            .setView(exitInput)
+            .setNegativeButton("انصراف", null)
+            .setPositiveButton("ثبت خروج", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val exitPrice = exitInput.text.toString().trim().toDoubleOrNull()
+                if (exitPrice == null || !exitPrice.isFinite() || exitPrice <= 0.0) {
+                    android.widget.Toast.makeText(this, "قیمت خروج معتبر وارد کن.", android.widget.Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val pnl = PositionMath.calculatePnl(
+                    record.optDouble("entryPrice"),
+                    exitPrice,
+                    record.optDouble("quantity")
+                ) ?: return@setOnClickListener
+                record.put("status", "CLOSED")
+                record.put("exitPrice", exitPrice)
+                record.put("realizedPnl", pnl)
+                record.put("closedAt", System.currentTimeMillis())
+                savePositionRecords(records)
+                renderPositionsPage()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun renderPositionsPage() {
+        val root = toolPageContent ?: return
+        val records = loadPositionRecords()
+        val items = (0 until records.length()).mapNotNull { records.optJSONObject(it) }
+        val openItems = items.filter { it.optString("status") == "OPEN" }.reversed()
+        val closedItems = items.filter { it.optString("status") == "CLOSED" }.reversed()
+        val realizedTotal = closedItems.sumOf { it.optDouble("realizedPnl", 0.0) }
+        val livePnlValues = openItems.mapNotNull { record ->
+            currentPositionPrice(record.optString("tokenAddress"))?.let { price ->
+                PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity"))
+            }
+        }
+        addToolCard(
+            "داشبورد پوزیشن‌ها",
+            "باز: ${openItems.size}   •   بسته: ${closedItems.size}\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}\nسود/زیان بازِ قابل محاسبه: ${formatUsd(livePnlValues.sum())}\nقیمت زنده فقط وقتی نمایش داده می‌شود که توکن در داده‌های آخرین اسکن پیدا شود."
+        )
+        addToolCard(
+            "حالت ایمن",
+            "SIMULATION / MANUAL TRACKING ONLY\nثبت پوزیشن، حد ضرر و حد سود صرفاً برای پیگیری است. این ماژول کیف پول را متصل نمی‌کند، سفارش نمی‌فرستد و خریدوفروش انجام نمی‌دهد.",
+            Color.rgb(255, 190, 90)
+        )
+        root.addView(positionActionButton("＋  ثبت پوزیشن آزمایشی") {
+            openSimulatedPositionDialog()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(14)
+        })
+        addToolCard("پوزیشن‌های باز", "تعداد: ${openItems.size}")
+        if (openItems.isEmpty()) {
+            addToolCard("پوزیشن بازی ثبت نشده", "از دکمه ثبت پوزیشن آزمایشی برای افزودن یک رکورد دستی استفاده کن.")
+        }
+        openItems.forEach { record ->
+            val entryPrice = record.optDouble("entryPrice")
+            val qty = record.optDouble("quantity")
+            val currentPrice = currentPositionPrice(record.optString("tokenAddress"))
+            val pnl = currentPrice?.let { PositionMath.calculatePnl(entryPrice, it, qty) }
+            val pnlPercent = currentPrice?.let { PositionMath.calculatePnlPercent(entryPrice, it) }
+            val rr = PositionMath.riskRewardRatio(entryPrice, record.optDouble("stopLoss"), record.optDouble("takeProfit"))
+            val level = when {
+                currentPrice == null -> "قیمت زنده در اسکن فعلی موجود نیست"
+                currentPrice <= record.optDouble("stopLoss") -> "قیمت به حد ضرر رسیده؛ بررسی دستی لازم است"
+                currentPrice >= record.optDouble("takeProfit") -> "قیمت به حد سود رسیده؛ بررسی دستی لازم است"
+                else -> "در محدودهٔ برنامه"
+            }
+            addToolCard(
+                "${record.optString("tokenName")} (${record.optString("symbol")})",
+                "مقدار: ${String.format(Locale.US, "%,.6f", qty)}\nقیمت ورود: ${formatUsd(entryPrice)}\nقیمت فعلی: ${currentPrice?.let { formatUsd(it) } ?: "ناموجود"}\nسود/زیان باز: ${pnl?.let { formatUsd(it) } ?: "قابل محاسبه نیست"} ${pnlPercent?.let { "(${String.format(Locale.US, "%.2f%%", it)})" } ?: ""}\nحد ضرر: ${formatUsd(record.optDouble("stopLoss"))}\nحد سود: ${formatUsd(record.optDouble("takeProfit"))}\nنسبت ریسک به بازده: ${rr?.let { String.format(Locale.US, "%.2f", it) } ?: "نامعتبر"}\nوضعیت: $level\nMint: ${record.optString("tokenAddress")}"
+            )
+            root.addView(positionActionButton("بستن پوزیشن آزمایشی") {
+                closeSimulatedPosition(record.optString("id"))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            })
+        }
+        addToolCard("پوزیشن‌های بسته", "تعداد: ${closedItems.size}")
+        if (closedItems.isEmpty()) addToolCard("تاریخچه خالی است", "پس از بستن دستی یک پوزیشن آزمایشی، نتیجه در این بخش ثبت می‌شود.")
+        closedItems.forEach { record ->
+            val pnl = record.optDouble("realizedPnl", 0.0)
+            addToolCard(
+                "${record.optString("tokenName")} (${record.optString("symbol")})  •  ${if (pnl >= 0.0) "سود" else "زیان"}",
+                "مقدار: ${String.format(Locale.US, "%,.6f", record.optDouble("quantity"))}\nورود: ${formatUsd(record.optDouble("entryPrice"))}\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\nسود/زیان تحقق‌یافته: ${formatUsd(pnl)}\nوضعیت: بسته‌شده آزمایشی"
+            )
+        }
+    }
+
     private fun renderToolPage(page: String) {
         val root = toolPageContent ?: return
         root.removeAllViews()
@@ -1520,6 +1751,7 @@ class MainActivity : AppCompatActivity() {
             "daily" -> "گزارش روزانه"
             "settings" -> "تنظیمات پایش"
             "wallet" -> "مدیریت کیف پول"
+            "positions" -> "مدیریت پوزیشن‌ها"
             else -> "مرکز ماژول‌های ایجنت"
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
@@ -1547,6 +1779,7 @@ class MainActivity : AppCompatActivity() {
                     "alerts" to "هشدارها و واچ‌لیست  /  قوانین پایش",
                     "daily" to "گزارش روزانه  /  خلاصه وضعیت نشست",
                     "settings" to "تنظیمات ایجنت  /  محدودیت‌ها و زمان‌بندی",
+                    "positions" to "پوزیشن‌ها  /  ثبت آزمایشی، حد ضرر و حد سود، سود و زیان",
                     "wallet" to "کیف پول  /  MetaMask و Trust Wallet؛ اتصال امن در مرحله بعد"
                 )
                 modules.forEach { (key, label) ->
@@ -1637,6 +1870,9 @@ class MainActivity : AppCompatActivity() {
                     addToolCard("${item.pool.name} (${item.pool.symbol})", "وضعیت فعلی: NOT VERIFIED — BLOCK BUY\nآدرس: ${item.pool.tokenAddress}\nبرای جزئیات گزارش GoPlus و دلایل ناقص بودن بررسی، کارت همین توکن را در صفحه سیگنال‌ها باز کنید.")
                 }
                 if (latestScoredPools.isEmpty()) addToolCard("توکنی برای بررسی نیست", "پس از اسکن بازار، توکن‌های منتخب در این بخش فهرست می‌شوند.")
+            }
+            "positions" -> {
+                renderPositionsPage()
             }
             "wallet" -> {
                 addToolCard("اتصال کیف پول", "این بخش در حال آماده‌سازی رابط اتصال امن است. اتصال واقعی MetaMask و Trust Wallet هنوز فعال نشده و هیچ آدرسی از شما دریافت نمی‌شود.")
