@@ -701,7 +701,7 @@ class MainActivity : AppCompatActivity() {
         }.sortedByDescending { it.date }.take(30)
     }
 
-    private fun persistDailyReport(scoredPools: List<ScoredPool>, alerts: List<MarketAlert>) {
+    private fun persistDailyReport(scoredPools: List<ScoredPool>, alerts: List<MarketAlert>, watchlistCount: Int) {
         val now = System.currentTimeMillis()
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
         val candidates = scoredPools.asSequence()
@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity() {
             timestamp = now,
             poolCount = scoredPools.size,
             scoredCount = scoredPools.count { it.score != null },
-            watchlistCount = watchedTokens.size,
+            watchlistCount = watchlistCount,
             alertCount = alerts.size,
             topCandidates = candidates
         )
@@ -1787,7 +1787,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 val marketAlerts = MarketAlertTypeFilter.filter(scopedAlerts, enabledAlertTypesSnapshot)
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
-                persistDailyReport(scoredPools, marketAlerts)
+                persistDailyReport(scoredPools, marketAlerts, watchedTokenSnapshot.size)
 
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
