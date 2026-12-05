@@ -909,7 +909,6 @@
                     android:orientation="vertical" />
             </LinearLayout>
         </ScrollView>
-    </FrameLayout>
 
         <ScrollView
             android:id="@+id/page_tools"
@@ -926,6 +925,7 @@
                 android:padding="16dp"
                 android:layoutDirection="rtl" />
         </ScrollView>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/tool_back_button"
