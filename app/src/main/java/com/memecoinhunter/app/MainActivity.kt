@@ -1467,6 +1467,89 @@ class MainActivity : AppCompatActivity() {
             }
             detailsPanel.addView(details)
 
+            val detailSectionTitle = TextView(this).apply {
+                text = "نمای دقیق بازار"
+                setTextColor(Color.rgb(214, 173, 85))
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(12), 0, dp(7))
+            }
+            detailsPanel.addView(detailSectionTitle)
+
+            val detailMetrics = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            fun addDetailMetric(label: String, value: String) {
+                val metric = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(25, 34, 48))
+                        cornerRadius = dp(7).toFloat()
+                        setStroke(dp(1), Color.rgb(48, 59, 76))
+                    }
+                }
+                metric.addView(TextView(this).apply {
+                    text = label
+                    setTextColor(Color.rgb(142, 155, 173))
+                    textSize = 10f
+                })
+                metric.addView(TextView(this).apply {
+                    text = value
+                    setTextColor(Color.rgb(245, 242, 234))
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                detailMetrics.addView(metric, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(5)
+                })
+            }
+            addDetailMetric("قیمت توکن", pool.priceUsd?.let { formatUsd(it) } ?: "نامشخص")
+            addDetailMetric("خریداران ۱س", pool.buyers1h?.toString() ?: "نامشخص")
+            addDetailMetric("فروشندگان ۱س", pool.sellers1h?.toString() ?: "نامشخص")
+            detailsPanel.addView(detailMetrics)
+
+            val explorerActions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(0, dp(9), 0, dp(2))
+            }
+            fun createDetailAction(label: String, action: () -> Unit): TextView =
+                TextView(this).apply {
+                    text = label
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(Color.rgb(214, 173, 85))
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setPadding(dp(10), dp(9), dp(10), dp(9))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(25, 34, 48))
+                        cornerRadius = dp(7).toFloat()
+                        setStroke(dp(1), Color.rgb(90, 75, 48))
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { action() }
+                }
+            explorerActions.addView(createDetailAction("کپی آدرس توکن") {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Solana token address", pool.tokenAddress))
+                android.widget.Toast.makeText(this, "آدرس توکن کپی شد.", android.widget.Toast.LENGTH_SHORT).show()
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(5)
+            })
+            explorerActions.addView(createDetailAction("مشاهده در Solscan") {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://solscan.io/token/${pool.tokenAddress}")))
+                }.onFailure {
+                    android.widget.Toast.makeText(this, "مرورگر در دسترس نیست.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            detailsPanel.addView(explorerActions)
+
             val tierView = TextView(this).apply {
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
