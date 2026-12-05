@@ -694,4 +694,18 @@ class GoPlusSecurityServiceTest {
             assertTrue(result.buyBlocked)
         }
     }
+
+    @Test
+    fun maliciousFlagNestedInsideArrayIsDetected() {
+        val flagged = response().replace(
+            """"transfer_hook":[], """.trim(),
+            """"transfer_hook":[{"metadata":[{"malicious_address":"1"}]}],""".trim()
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+    }
+
 }
