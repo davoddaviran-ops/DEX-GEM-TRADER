@@ -30,6 +30,25 @@ class PositionMathTest {
     }
 
     @Test
+    fun buildsFourEqualPartialTakeProfitTargetsFromInitialRisk() {
+        val ladder = PositionMath.buildTakeProfitLadder(10.0, 9.0)!!
+        assertEquals(4, ladder.size)
+        assertEquals(11.0, ladder[0].price, 0.0000001)
+        assertEquals(12.0, ladder[1].price, 0.0000001)
+        assertEquals(13.0, ladder[2].price, 0.0000001)
+        assertEquals(14.0, ladder[3].price, 0.0000001)
+        assertTrue(ladder.all { it.closePercent == 25 })
+        assertEquals(100, ladder.sumOf { it.closePercent })
+    }
+
+    @Test
+    fun rejectsInvalidTakeProfitLadderInputs() {
+        assertNull(PositionMath.buildTakeProfitLadder(10.0, 10.0))
+        assertNull(PositionMath.buildTakeProfitLadder(10.0, 11.0))
+        assertNull(PositionMath.buildTakeProfitLadder(Double.NaN, 9.0))
+    }
+
+    @Test
     fun calculatesRiskRewardRatio() {
         assertEquals(2.0, PositionMath.riskRewardRatio(10.0, 9.0, 12.0)!!, 0.0000001)
         assertNull(PositionMath.riskRewardRatio(10.0, 10.0, 12.0))

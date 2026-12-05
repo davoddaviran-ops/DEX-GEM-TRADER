@@ -4,7 +4,34 @@ package com.memecoinhunter.app.data
  * Pure calculations for the local, non-executing position tracker.
  * These helpers never create, sign, or submit blockchain transactions.
  */
+data class TakeProfitLevel(
+    val index: Int,
+    val price: Double,
+    val closePercent: Int
+)
+
+/**
+ * Four-stage, long-only take-profit ladder. Each target closes 25% of the
+ * original position and is calculated from the initial entry-to-stop risk.
+ */
 object PositionMath {
+    fun buildTakeProfitLadder(
+        entryPrice: Double,
+        stopLoss: Double
+    ): List<TakeProfitLevel>? {
+        if (!entryPrice.isFinite() || !stopLoss.isFinite() ||
+            entryPrice <= 0.0 || stopLoss <= 0.0 || stopLoss >= entryPrice
+        ) return null
+
+        val risk = entryPrice - stopLoss
+        return (1..4).map { level ->
+            TakeProfitLevel(
+                index = level,
+                price = entryPrice + risk * level,
+                closePercent = 25
+            )
+        }
+    }
     fun isValidLongPlan(
         quantity: Double,
         entryPrice: Double,
