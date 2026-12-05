@@ -30,6 +30,16 @@ class PositionMathTest {
     }
 
     @Test
+    fun rejectsArithmeticOverflowAndKeepsLargePartialCloseFinite() {
+        assertNull(PositionMath.calculatePnl(0.01, Double.MAX_VALUE, Double.MAX_VALUE))
+        assertNull(PositionMath.calculatePnlPercent(Double.MIN_VALUE, Double.MAX_VALUE))
+        assertNull(PositionMath.buildTakeProfitLadder(Double.MAX_VALUE, Double.MIN_VALUE))
+        assertNull(PositionMath.riskRewardRatio(1.0, 0.5, Double.MAX_VALUE).takeIf { it?.isInfinite() == true })
+        val close = PositionMath.partialCloseQuantity(Double.MAX_VALUE, Double.MAX_VALUE, 25)
+        assertTrue(close != null && close.isFinite() && close > 0.0)
+    }
+
+    @Test
     fun buildsFourEqualPartialTakeProfitTargetsFromInitialRisk() {
         val ladder = PositionMath.buildTakeProfitLadder(10.0, 9.0)!!
         assertEquals(4, ladder.size)
