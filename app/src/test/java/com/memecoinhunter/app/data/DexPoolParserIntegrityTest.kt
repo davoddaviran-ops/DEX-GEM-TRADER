@@ -2,6 +2,7 @@ package com.memecoinhunter.app.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DexPoolParserIntegrityTest {
@@ -47,6 +48,31 @@ class DexPoolParserIntegrityTest {
             }
             """.trimIndent()
         )
+    }
+
+    @Test
+    fun rejectsNegativeAndMalformedMarketMetrics() {
+        val json = response(tokenAddress, tokenAddress)
+        val attributes = json.getJSONArray("data")
+            .getJSONObject(0)
+            .getJSONObject("attributes")
+        attributes.put("reserve_in_usd", "-25")
+        attributes.getJSONObject("volume_usd").put("h1", "NaN")
+        attributes.getJSONObject("transactions").getJSONObject("h1")
+            .put("buyers", 1.5)
+            .put("sellers", -2)
+            .put("unique_traders", "not-a-number")
+        attributes.getJSONObject("price_change_percentage").put("h1", "Infinity")
+
+        val parsed = DexPoolParser().parse(json)
+        assertEquals(1, parsed.size)
+        val pool = parsed.single()
+        assertNull(pool.liquidityUsd)
+        assertNull(pool.volume1hUsd)
+        assertNull(pool.buyers1h)
+        assertNull(pool.sellers1h)
+        assertNull(pool.uniqueTraders1h)
+        assertNull(pool.priceChange1h)
     }
 
     @Test
