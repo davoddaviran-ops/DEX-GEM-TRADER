@@ -970,7 +970,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:tag="market"
+            android:tag="positions"
             android:onClick="navigateToPage"
             android:clickable="true"
             android:focusable="true">
@@ -985,7 +985,7 @@
                 android:id="@+id/nav_market_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="بازار"
+                android:text="پوزیشن‌ها"
                 android:textColor="#B8B3A7"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -996,7 +996,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:tag="pools"
+            android:tag="history"
             android:onClick="navigateToPage"
             android:clickable="true"
             android:focusable="true">
@@ -1022,7 +1022,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:tag="signals"
+            android:tag="wallet"
             android:onClick="navigateToPage"
             android:clickable="true"
             android:focusable="true">
@@ -1037,7 +1037,7 @@
                 android:id="@+id/nav_signals_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="سیگنال‌ها"
+                android:text="کیف پول"
                 android:textColor="#B8B3A7"
                 android:textSize="10sp" />
         </LinearLayout>
