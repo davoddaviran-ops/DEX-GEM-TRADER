@@ -2024,17 +2024,24 @@ class MainActivity : AppCompatActivity() {
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
-            text = "‹  بازگشت به داشبورد"
-            textSize = 11f
+            text = "‹   بازگشت به صفحه اصلی"
+            textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.rgb(226, 189, 104))
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(3), dp(8), dp(3), dp(12))
+            setTextColor(Color.rgb(17, 23, 34))
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(214, 173, 85))
+                cornerRadius = dp(12).toFloat()
+            }
             isClickable = true
             isFocusable = true
+            contentDescription = "بازگشت به داشبورد اصلی"
             setOnClickListener { navigateToDashboard() }
         }
-        root.addView(back)
+        root.addView(back, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) })
 
         when (page) {
             "modules" -> {
@@ -2219,6 +2226,16 @@ class MainActivity : AppCompatActivity() {
 
     fun refreshData(view: View) {
         fetchData()
+    }
+
+    @Deprecated("Deprecated in Android; kept for compatibility with the app's custom page navigation")
+    override fun onBackPressed() {
+        val toolsPage = findViewById<View>(R.id.page_tools)
+        if (toolsPage?.visibility == View.VISIBLE) {
+            navigateToDashboard()
+            return
+        }
+        super.onBackPressed()
     }
 
     override fun onDestroy() {
