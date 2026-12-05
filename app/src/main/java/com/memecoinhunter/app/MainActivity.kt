@@ -170,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
+        restoreMarketFilterPreferences()
         val intelligencePrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
         watchlistAlertsOnly = intelligencePrefs.getBoolean("watchlist_alerts_only", false)
         intelligencePrefs.getStringSet("enabled_alert_types", null)?.let { savedTypes ->
@@ -502,12 +503,38 @@ class MainActivity : AppCompatActivity() {
         return values[(index + 1).mod(values.size)]
     }
 
+    private fun restoreMarketFilterPreferences() {
+        val prefs = getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE)
+        marketSortOrder = runCatching {
+            MarketSortOrder.valueOf(prefs.getString("sort_order", MarketSortOrder.SCORE.name) ?: MarketSortOrder.SCORE.name)
+        }.getOrDefault(MarketSortOrder.SCORE)
+        minScoreFilter = prefs.getInt("min_score", -1).takeIf { it in setOf(40, 60, 75) }
+        fun savedDouble(key: String, allowed: Set<Double>): Double? =
+            prefs.getString(key, null)?.toDoubleOrNull()?.takeIf { it.isFinite() && it in allowed }
+        minLiquidityFilter = savedDouble("min_liquidity", setOf(5_000.0, 10_000.0, 25_000.0))
+        minVolumeFilter = savedDouble("min_volume", setOf(1_000.0, 5_000.0, 10_000.0))
+        maxAgeHoursFilter = savedDouble("max_age_hours", setOf(24.0, 72.0, 168.0))
+        watchlistOnly = prefs.getBoolean("watchlist_only", false)
+    }
+
+    private fun persistMarketFilterPreferences() {
+        getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE).edit()
+            .putString("sort_order", marketSortOrder.name)
+            .putInt("min_score", minScoreFilter ?: -1)
+            .putString("min_liquidity", minLiquidityFilter?.toString())
+            .putString("min_volume", minVolumeFilter?.toString())
+            .putString("max_age_hours", maxAgeHoursFilter?.toString())
+            .putBoolean("watchlist_only", watchlistOnly)
+            .apply()
+    }
+
     private fun renderFilteredMarketCards() {
         val container = marketListContainer ?: return
         for (index in container.childCount - 1 downTo 0) {
             val child = container.getChildAt(index)
             if (child.tag != "market_watchlist_filter" &&
-                child.tag != "market_filter_controls"
+                child.tag != "market_filter_controls" &&
+                child.tag != "market_filter_toggle"
             ) {
                 container.removeViewAt(index)
             }
@@ -542,6 +569,7 @@ class MainActivity : AppCompatActivity() {
         applyMarketWatchlistFilter()
         marketStatusView?.text =
             "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
+        persistMarketFilterPreferences()
     }
 
     private fun applyMarketWatchlistFilter() {
@@ -558,6 +586,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.findViewWithTag<TextView>("market_watchlist_filter")?.text =
             if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
+        persistMarketFilterPreferences()
     }
 
     private fun loadMarketSnapshots(): Map<String, MarketSnapshot> {
