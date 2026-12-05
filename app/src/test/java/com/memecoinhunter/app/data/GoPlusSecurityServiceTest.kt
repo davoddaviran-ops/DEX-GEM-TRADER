@@ -443,7 +443,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun malformedMintAuthorityShapeDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":\"0\""
         )
         val result = parseGoPlusAssessment(address, incomplete)
@@ -529,7 +529,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun numericAuthorityStatusIsRejectedAsMalformed() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":{\"status\":0}"
         )
         val result = parseGoPlusAssessment(address, incomplete)
@@ -599,7 +599,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun missingMintAuthorityStatusDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":{}"
         )
         val result = parseGoPlusAssessment(address, incomplete)
