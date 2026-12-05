@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
         fetchData()
 
         runCatching { MarketAlertNotifications.createChannel(this) }
-        if (agentEnabled) runCatching { scheduleBackgroundAlertChecks() }
+        runCatching { scheduleBackgroundAlertChecks() }
         runCatching { requestNotificationPermissionIfNeeded() }
     }
 
