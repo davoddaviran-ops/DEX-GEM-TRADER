@@ -30,7 +30,7 @@ object WatchlistCsvExport {
     private fun csvCell(raw: String): String {
         val value = raw.replace("\r", " ").replace("\n", " ").trim()
         val first = value.firstOrNull()
-        val safe = if (first != null && first in setOf('=', '+', '-', '@', '\\t')) "\'$value" else value
+        val safe = if (first != null && (first in setOf('=', '+', '-', '@') || first.code == 9)) "'" + value else value
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }
 }
