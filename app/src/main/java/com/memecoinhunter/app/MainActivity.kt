@@ -1334,18 +1334,93 @@ class MainActivity : AppCompatActivity() {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
 
-            val summary = TextView(this).apply {
-                val score = scored.score ?: 0
-                val liquidity = pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"
-                val volume = pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"
-                text = "${pool.name} (${pool.symbol})\nامتیاز بازار: $score/100  •  نقدینگی: $liquidity\nحجم ۱ساعته: $volume"
-                setTextColor(Color.rgb(245, 242, 234))
-                textSize = 13f
-                setTypeface(null, Typeface.BOLD)
-                maxLines = 3
-                setLineSpacing(dp(3).toFloat(), 1f)
+            val score = scored.score ?: 0
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
-            content.addView(summary)
+            val summary = TextView(this).apply {
+                text = "${pool.name} (${pool.symbol})"
+                setTextColor(Color.rgb(245, 242, 234))
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            header.addView(summary, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val scoreBadge = TextView(this).apply {
+                text = "$score / 100"
+                setTextColor(Color.rgb(17, 23, 34))
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(214, 173, 85))
+                    cornerRadius = dp(7).toFloat()
+                }
+                contentDescription = "امتیاز بازار $score از ۱۰۰"
+            }
+            header.addView(scoreBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(8)
+            })
+            content.addView(header)
+
+            val scoreBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = score
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(214, 173, 85))
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 65, 81))
+                contentDescription = "نوار امتیاز بازار"
+            }
+            content.addView(scoreBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)).apply {
+                topMargin = dp(9)
+                bottomMargin = dp(9)
+            })
+
+            val metricRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            fun addSignalMetric(label: String, value: String, valueColor: Int = Color.rgb(220, 225, 232)) {
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(25, 34, 48))
+                        cornerRadius = dp(6).toFloat()
+                    }
+                }
+                cell.addView(TextView(this).apply {
+                    text = label
+                    setTextColor(Color.rgb(142, 155, 173))
+                    textSize = 9f
+                })
+                cell.addView(TextView(this).apply {
+                    text = value
+                    setTextColor(valueColor)
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                metricRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(4)
+                })
+            }
+            val priceChange = pool.priceChange1h
+            val priceText = priceChange?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "نامشخص"
+            val priceColor = when {
+                priceChange == null -> Color.rgb(142, 155, 173)
+                priceChange > 0.0 -> Color.rgb(119, 221, 176)
+                priceChange < 0.0 -> Color.rgb(255, 130, 130)
+                else -> Color.rgb(220, 225, 232)
+            }
+            addSignalMetric("تغییر ۱س", priceText, priceColor)
+            addSignalMetric("نقدینگی", pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص")
+            addSignalMetric("حجم ۱س", pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص")
+            content.addView(metricRow)
 
             val safetyLabel = TextView(this).apply {
                 text = "امنیت: تأییدنشده  •  خرید مسدود"
