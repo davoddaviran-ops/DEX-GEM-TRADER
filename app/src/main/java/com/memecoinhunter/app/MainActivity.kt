@@ -2036,6 +2036,31 @@ class MainActivity : AppCompatActivity() {
         addDashboardCard(root, "کیف پول", "وضعیت: متصل نیست\nموجودی: تا اتصال رسمی کیف پول، قابل دریافت نیست.", Color.rgb(119, 221, 176))
         val watchlistSummary = if (watchedTokens.isEmpty()) "هنوز توکنی ذخیره نشده است. از صفحه بازار می‌توانی توکن‌های موردنظر را به واچ‌لیست اضافه کنی." else "تعداد توکن‌های ذخیره‌شده: ${watchedTokens.size}\nفیلتر واچ‌لیست در بازار: ${if (watchlistOnly) "فعال" else "غیرفعال"}\nهشدارهای اختصاصی واچ‌لیست: ${if (watchlistAlertsOnly) "فعال" else "غیرفعال"}"
         addDashboardCard(root, "واچ‌لیست شخصی: ${watchedTokens.size} توکن", watchlistSummary)
+        val watchlistPools = latestScoredPools
+            .filter { watchedTokens.contains(it.pool.tokenAddress) }
+            .distinctBy { it.pool.tokenAddress }
+        val scoredWatchlistPools = watchlistPools
+            .filter { it.score != null }
+            .sortedByDescending { it.score ?: -1 }
+        val watchlistRadarSummary = when {
+            watchedTokens.isEmpty() ->
+                "برای فعال شدن رادار، ابتدا چند توکن را از صفحه بازار ذخیره کن."
+            latestScoredPools.isEmpty() ->
+                "هنوز داده‌ای از بازار دریافت نشده است؛ پس از اسکن موفق، وضعیت آدرس‌های ذخیره‌شده با آخرین داده دریافتی مقایسه می‌شود."
+            else -> buildString {
+                append("آدرس‌های واچ‌لیست: ${watchedTokens.size}\n")
+                append("توکن‌های پیدا‌شده در فهرست آخرین دریافت: ${watchlistPools.size}\n")
+                append("دارای امتیاز قابل محاسبه: ${scoredWatchlistPools.size}\n")
+                append("بدون امتیاز کافی: ${watchlistPools.size - scoredWatchlistPools.size}\n")
+                append("در فهرست آخرین دریافت دیده‌نشده: ${(watchedTokens.size - watchlistPools.size).coerceAtLeast(0)}")
+                if (scoredWatchlistPools.isNotEmpty()) {
+                    append("\nبرترین امتیازهای فعلی: ")
+                    append(scoredWatchlistPools.take(3).joinToString("، ") { "${it.pool.symbol} (${it.score}/100)" })
+                }
+                append("\nعدم مشاهده در آخرین فهرست به معنی حذف توکن از شبکه نیست؛ فقط در داده دریافتی فعلی دیده نشده است.")
+            }
+        }
+        addDashboardCard(root, "رادار زنده واچ‌لیست", watchlistRadarSummary, Color.rgb(93, 164, 220))
         addDashboardCard(root, "وضعیت پایش", if (agentEnabled) "پایش بازار فعال است؛ فقط داده‌خوانی و تحلیل انجام می‌شود." else "پایش متوقف است. خریدوفروش و امضای تراکنش در این نسخه قفل است.", if (agentEnabled) Color.rgb(119, 221, 176) else Color.rgb(255, 190, 90))
         root.addView(positionActionButton("مشاهده پوزیشن‌های باز") { openToolPage("positions") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
         root.addView(positionActionButton("مشاهده توکن‌های معامله‌شده / تاریخچه") { openToolPage("history") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
