@@ -52,6 +52,8 @@ import com.memecoinhunter.app.data.BackgroundMarketAlertWorker
 import com.memecoinhunter.app.data.MarketAlertNotifications
 import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import com.memecoinhunter.app.data.PositionMath
+import com.memecoinhunter.app.data.DailyReport
+import com.memecoinhunter.app.data.DailyReportArchive
 import com.memecoinhunter.app.data.MarketDataFreshness
 import com.memecoinhunter.app.data.WatchlistCsvExport
 import com.memecoinhunter.app.data.WatchlistExportEntry
@@ -676,6 +678,64 @@ class MainActivity : AppCompatActivity() {
             .edit()
             .putString("snapshots", array.toString())
             .putLong("snapshot_saved_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun loadDailyReports(): List<DailyReport> {
+        val raw = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+            .getString("daily_report_archive", "[]") ?: "[]"
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val top = item.optJSONArray("topCandidates") ?: JSONArray()
+            DailyReport(
+                date = item.optString("date"),
+                scans = item.optInt("scans").coerceAtLeast(0),
+                poolCount = item.optInt("poolCount").coerceAtLeast(0),
+                scoredCount = item.optInt("scoredCount").coerceAtLeast(0),
+                watchlistCount = item.optInt("watchlistCount").coerceAtLeast(0),
+                alertCount = item.optInt("alertCount").coerceAtLeast(0),
+                topCandidates = (0 until top.length()).map { top.optString(it) }.filter { it.isNotBlank() }.take(3),
+                updatedAt = item.optLong("updatedAt").coerceAtLeast(0L)
+            ).takeIf { it.date.isNotBlank() }
+        }.sortedByDescending { it.date }.take(30)
+    }
+
+    private fun persistDailyReport(scoredPools: List<ScoredPool>, alerts: List<MarketAlert>, watchlistCount: Int) {
+        val now = System.currentTimeMillis()
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
+        val candidates = scoredPools.asSequence()
+            .filter { it.score != null }
+            .sortedByDescending { it.score ?: -1 }
+            .map { "${it.pool.symbol.ifBlank { it.pool.name }}  •  ${it.score}/100" }
+            .toList()
+        val reports = DailyReportArchive.recordScan(
+            existing = loadDailyReports(),
+            date = date,
+            timestamp = now,
+            poolCount = scoredPools.size,
+            scoredCount = scoredPools.count { it.score != null },
+            watchlistCount = watchlistCount,
+            alertCount = alerts.size,
+            topCandidates = candidates
+        )
+        val array = JSONArray()
+        reports.forEach { report ->
+            val top = JSONArray()
+            report.topCandidates.forEach(top::put)
+            array.put(JSONObject()
+                .put("date", report.date)
+                .put("scans", report.scans)
+                .put("poolCount", report.poolCount)
+                .put("scoredCount", report.scoredCount)
+                .put("watchlistCount", report.watchlistCount)
+                .put("alertCount", report.alertCount)
+                .put("topCandidates", top)
+                .put("updatedAt", report.updatedAt))
+        }
+        getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+            .edit()
+            .putString("daily_report_archive", array.toString())
             .apply()
     }
 
@@ -1727,6 +1787,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 val marketAlerts = MarketAlertTypeFilter.filter(scopedAlerts, enabledAlertTypesSnapshot)
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
+                persistDailyReport(scoredPools, marketAlerts, watchedTokenSnapshot.size)
 
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
@@ -2509,8 +2570,40 @@ class MainActivity : AppCompatActivity() {
                 addToolCard("آخرین وضعیت اسکن", "تعداد استخرهای دریافت‌شده: ${latestScoredPools.size}\nنامزدهای امتیازدار: ${latestScoredPools.count { it.score != null }}\nبرای مدیریت واچ‌لیست از صفحه سیگنال‌ها استفاده کنید.")
             }
             "daily" -> {
-                addToolCard("خلاصه نشست فعلی", "زمان تهیه: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}\nشبکه: Solana\nاستخرهای آخرین اسکن: ${latestScoredPools.size}\nنامزدهای امتیازدار: ${latestScoredPools.count { it.score != null }}\nآدرس‌های واچ‌لیست: ${watchedTokens.size}")
-                addToolCard("محدودیت گزارش", "این نسخه خلاصه نشست جاری را ارائه می‌کند. آرشیو تاریخی روزانه و مقایسه روزبه‌روز هنوز پیاده‌سازی نشده است؛ بنابراین آمار تاریخی نمایش داده نمی‌شود.")
+                val reports = loadDailyReports()
+                val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val todayReport = reports.firstOrNull { it.date == today }
+                addToolCard(
+                    "گزارش امروز  •  ${todayReport?.date ?: today}",
+                    "آخرین اسکن: ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())}\\n" +
+                        "اسکن‌های موفق ثبت‌شده: ${todayReport?.scans ?: 0}\\n" +
+                        "استخرهای آخرین اسکن: ${todayReport?.poolCount ?: latestScoredPools.size}\\n" +
+                        "نامزدهای امتیازدار: ${todayReport?.scoredCount ?: latestScoredPools.count { it.score != null }}\\n" +
+                        "آدرس‌های واچ‌لیست: ${todayReport?.watchlistCount ?: watchedTokens.size}\\n" +
+                        "هشدارهای ثبت‌شده امروز: ${todayReport?.alertCount ?: 0}"
+                )
+                addToolCard(
+                    "نامزدهای برتر آخرین اسکن امروز",
+                    todayReport?.topCandidates?.takeIf { it.isNotEmpty() }?.joinToString("\\n")
+                        ?: "هنوز نامزد امتیازداری در گزارش امروز ثبت نشده است."
+                )
+                addToolCard("آرشیو ۳۰ روز اخیر", "گزارش‌ها روی همین دستگاه ذخیره می‌شوند. هر روز با اسکن موفق به‌روزرسانی می‌شود؛ تعداد استخر و نامزدها مربوط به آخرین اسکن همان روز و تعداد هشدارها مجموع روزانه است.")
+                if (reports.isEmpty()) {
+                    addToolCard("آرشیو هنوز خالی است", "پس از اولین اسکن موفق، گزارش روزانه از همین‌جا ثبت می‌شود.")
+                } else {
+                    reports.forEach { report ->
+                        val label = runCatching {
+                            SimpleDateFormat("EEE، d MMM", Locale.getDefault()).format(
+                                SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(report.date) ?: Date(report.updatedAt)
+                            )
+                        }.getOrDefault(report.date)
+                        addToolCard(
+                            label,
+                            "اسکن موفق: ${report.scans}\\nاستخرهای آخرین اسکن: ${report.poolCount}\\nنامزدهای امتیازدار: ${report.scoredCount}\\nواچ‌لیست: ${report.watchlistCount}\\nهشدارهای روز: ${report.alertCount}\\nبرترین‌ها: ${report.topCandidates.ifEmpty { listOf("ثبت نشده") }.joinToString("، ")}"
+                        )
+                    }
+                }
+                addToolCard("محدودیت داده", "این گزارش فقط تاریخچه اسکن‌های دریافت‌شده در برنامه است؛ عملکرد قیمت، سود و زیان بازار یا امنیت توکن‌ها را اثبات نمی‌کند. داده‌ها با حذف برنامه یا پاک‌کردن اطلاعات آن ممکن است از بین بروند.", Color.rgb(255, 190, 90))
             }
             else -> {
                 addToolCard("پایش در پیش‌زمینه", "بازه هدف: ۶۰ ثانیه هنگام باز بودن برنامه. اجرای واقعی تابع وضعیت برنامه، شبکه و منابع دستگاه است.")
