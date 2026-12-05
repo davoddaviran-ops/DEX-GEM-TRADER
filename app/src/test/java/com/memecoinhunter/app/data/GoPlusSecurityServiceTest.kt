@@ -75,7 +75,7 @@ class GoPlusSecurityServiceTest {
     fun maliciousMintAuthorityAddressForcesNotVerifiedStatus() {
         val flagged = response().replace(
             "\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}",
-            "\"authority\":{\"address\":\"Authority\",\"malicious_address\":1}"
+            "\"authority\":{\"address\":\"Authority\",\"malicious_address\":\"1\"}"
         )
         val result = parseGoPlusAssessment(address, flagged)
 
@@ -102,6 +102,19 @@ class GoPlusSecurityServiceTest {
         val flagged = response(hook = true).replace(
             "\"address\":\"ExampleHook\",\"malicious_address\":0",
             "\"address\":\"ExampleHook\",\"malicious_address\":1"
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+    }
+
+    @Test
+    fun maliciousFlagInPreviouslyUnlistedNestedAuthorityIsDetected() {
+        val flagged = response().replace(
+            "\"freezable\":{\"status\":\"0\"}",
+            "\"freezable\":{\"status\":\"0\",\"authority\":{\"address\":\"FreezeAuthority\",\"malicious_address\":1}}"
         )
         val result = parseGoPlusAssessment(address, flagged)
 
