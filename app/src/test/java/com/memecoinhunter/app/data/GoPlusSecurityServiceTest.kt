@@ -35,11 +35,12 @@ class GoPlusSecurityServiceTest {
           "code":1,
           "result":{
             "$address":{
-              "mintable":{"status":"0"},
+              "creator":{"address":"Creator","malicious_address":0},
+              "mintable":{"status":"0","authority":{"address":"Authority","malicious_address":0}},
               "freezable":{"status":"0"},
               "closable":{"status":"0"},
               "non_transferable":"0",
-              "metadata_mutable":{"status":"0"},
+              "metadata_mutable":{"status":"0","metadata_upgrade_authority":{"address":"MetadataAuthority","malicious_address":0}},
               "default_account_state":"$state",
               "balance_mutable_authority":{"status":"0"},
               "default_account_state_upgradable":{"status":"0"},
@@ -54,6 +55,59 @@ class GoPlusSecurityServiceTest {
           }
         }
         """.trimIndent()
+    }
+
+    @Test
+    fun maliciousCreatorAddressForcesNotVerifiedStatus() {
+        val flagged = response().replace(
+            "\"creator\":{\"address\":\"Creator\",\"malicious_address\":0}",
+            "\"creator\":{\"address\":\"Creator\",\"malicious_address\":1}"
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+        assertTrue(result.reasons.any { it.contains("flagged") })
+    }
+
+    @Test
+    fun maliciousMintAuthorityAddressForcesNotVerifiedStatus() {
+        val flagged = response().replace(
+            "\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}",
+            "\"authority\":{\"address\":\"Authority\",\"malicious_address\":1}"
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+    }
+
+    @Test
+    fun maliciousMetadataAuthorityAddressForcesNotVerifiedStatus() {
+        val flagged = response().replace(
+            "\"metadata_upgrade_authority\":{\"address\":\"MetadataAuthority\",\"malicious_address\":0}",
+            "\"metadata_upgrade_authority\":{\"address\":\"MetadataAuthority\",\"malicious_address\":1}"
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
+    }
+
+    @Test
+    fun maliciousTransferHookAddressForcesNotVerifiedStatus() {
+        val flagged = response(hook = true).replace(
+            "\"address\":\"ExampleHook\",\"malicious_address\":0",
+            "\"address\":\"ExampleHook\",\"malicious_address\":1"
+        )
+        val result = parseGoPlusAssessment(address, flagged)
+
+        assertTrue(result.buyBlocked)
+        assertTrue(result.maliciousAddressDetected)
+        assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
     }
 
     @Test
@@ -389,7 +443,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun malformedMintAuthorityShapeDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":\"0\""
         )
         val result = parseGoPlusAssessment(address, incomplete)
@@ -475,7 +529,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun numericAuthorityStatusIsRejectedAsMalformed() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":{\"status\":0}"
         )
         val result = parseGoPlusAssessment(address, incomplete)
@@ -545,7 +599,7 @@ class GoPlusSecurityServiceTest {
     @Test
     fun missingMintAuthorityStatusDoesNotPassPartialCheck() {
         val incomplete = response().replace(
-            "\"mintable\":{\"status\":\"0\"}",
+            "\"mintable\":{\"status\":\"0\",\"authority\":{\"address\":\"Authority\",\"malicious_address\":0}}",
             "\"mintable\":{}"
         )
         val result = parseGoPlusAssessment(address, incomplete)
