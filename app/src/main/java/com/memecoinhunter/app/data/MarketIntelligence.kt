@@ -1,7 +1,6 @@
 package com.memecoinhunter.app.data
 
 import org.json.JSONArray
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
