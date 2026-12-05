@@ -60,8 +60,8 @@ android {
         applicationId = "com.memecoinhunter.app"
         minSdk = 21
         targetSdk = 36
-        versionCode = 43
-        versionName = "2.34"
+        versionCode = 44
+        versionName = "2.35"
 
         vectorDrawables {
             useSupportLibrary = true
