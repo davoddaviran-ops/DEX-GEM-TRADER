@@ -1,6 +1,7 @@
 package com.memecoinhunter.app
 
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import com.google.android.material.card.MaterialCardView
 import androidx.core.app.ActivityCompat
 import androidx.work.Constraints
@@ -133,6 +134,18 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val toolsPage = findViewById<View>(R.id.page_tools)
+                if (toolsPage?.visibility == View.VISIBLE) {
+                    navigateToDashboard()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
         agentEnabled = getSharedPreferences("dex_gem_agent", MODE_PRIVATE).getBoolean("enabled", false)
         showPreviousCrashReport()
         // Background alert setup must never prevent the main scanner UI from opening.
@@ -2226,16 +2239,6 @@ class MainActivity : AppCompatActivity() {
 
     fun refreshData(view: View) {
         fetchData()
-    }
-
-    @Deprecated("Deprecated in Android; kept for compatibility with the app's custom page navigation")
-    override fun onBackPressed() {
-        val toolsPage = findViewById<View>(R.id.page_tools)
-        if (toolsPage?.visibility == View.VISIBLE) {
-            navigateToDashboard()
-            return
-        }
-        super.onBackPressed()
     }
 
     override fun onDestroy() {
