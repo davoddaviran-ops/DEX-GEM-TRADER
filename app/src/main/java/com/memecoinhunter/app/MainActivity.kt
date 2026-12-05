@@ -1640,6 +1640,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        renderSavedMarketFreshness()
         autoRefreshEnabled = agentEnabled
         mainHandler.removeCallbacks(autoRefreshRunnable)
         if (agentEnabled) mainHandler.postDelayed(autoRefreshRunnable, autoRefreshIntervalMs)
