@@ -13,6 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -171,6 +172,7 @@ class MainActivity : AppCompatActivity() {
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
         restoreMarketFilterPreferences()
+        renderSavedMarketFreshness()
         val intelligencePrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
         watchlistAlertsOnly = intelligencePrefs.getBoolean("watchlist_alerts_only", false)
         intelligencePrefs.getStringSet("enabled_alert_types", null)?.let { savedTypes ->
@@ -353,6 +355,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         container.addView(filter, 0)
+        val export = TextView(this).apply {
+            tag = "market_watchlist_export"
+            text = "خروجی گرفتن از واچ‌لیست  ↗"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 11f
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { exportWatchlist() }
+        }
+        container.addView(export, 1)
 
         val controls = LinearLayout(this).apply {
             tag = "market_filter_controls"
@@ -424,6 +437,30 @@ class MainActivity : AppCompatActivity() {
         controls.addView(thirdRow)
         controls.addView(fourthRow)
         container.addView(controls, 2)
+    }
+
+    private fun exportWatchlist() {
+        if (watchedTokens.isEmpty()) {
+            android.widget.Toast.makeText(this, "واچ‌لیست خالی است.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val rows = watchedTokens.sorted().map { address ->
+            val pool = latestScoredPools.firstOrNull {
+                it.pool.tokenAddress.equals(address, ignoreCase = true)
+            }?.pool
+            WatchlistExportEntry(
+                address = address,
+                name = pool?.name ?: "Unknown",
+                symbol = pool?.symbol ?: ""
+            )
+        }
+        val csv = WatchlistCsvExport.build(rows)
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_SUBJECT, "DEX GEM TRADER watchlist")
+            putExtra(Intent.EXTRA_TEXT, csv)
+        }
+        startActivity(Intent.createChooser(share, "اشتراک‌گذاری خروجی واچ‌لیست"))
     }
 
     private fun weightedFilterParams(): LinearLayout.LayoutParams =
@@ -534,7 +571,8 @@ class MainActivity : AppCompatActivity() {
             val child = container.getChildAt(index)
             if (child.tag != "market_watchlist_filter" &&
                 child.tag != "market_filter_controls" &&
-                child.tag != "market_filter_toggle"
+                child.tag != "market_filter_toggle" &&
+                child.tag != "market_watchlist_export"
             ) {
                 container.removeViewAt(index)
             }
@@ -578,7 +616,8 @@ class MainActivity : AppCompatActivity() {
             val child = container.getChildAt(index)
             if (child.tag == "market_watchlist_filter" ||
                 child.tag == "market_filter_controls" ||
-                child.tag == "market_filter_toggle"
+                child.tag == "market_filter_toggle" ||
+                child.tag == "market_watchlist_export"
             ) continue
             val tokenAddress = child.tag as? String
             child.visibility = if (!watchlistOnly ||
@@ -904,45 +943,81 @@ class MainActivity : AppCompatActivity() {
     private fun addLiveMarketCard(scored: ScoredPool) {
         val pool = scored.pool
         val container = marketListContainer ?: return
-        val card = MaterialCardView(this)
-        card.tag = pool.tokenAddress
-        card.setCardBackgroundColor(Color.rgb(17, 23, 34))
-        card.radius = dp(8).toFloat()
-
-        val content = LinearLayout(this)
-        content.orientation = LinearLayout.VERTICAL
-
-        val text = TextView(this)
-        text.setTextColor(Color.WHITE)
-        text.textSize = 13f
-        val scoreText = scored.score?.toString() ?: "NOT VERIFIED"
-        text.text = pool.name + "\n" + pool.network + " | " + pool.dex + "\n" +
-            "Token: " + pool.tokenAddress + "\n" +
-            "Price: " + (pool.priceUsd?.toString() ?: "NOT VERIFIED") + "\n" +
-            "Liquidity: " + (pool.liquidityUsd?.toString() ?: "NOT VERIFIED") + "\n" +
-            "Volume 1h: " + (pool.volume1hUsd?.toString() ?: "NOT VERIFIED") + "\n" +
-            "Market Momentum Score: " + scoreText + "/100\n" +
-            "Market data completeness: " + scored.completeness + "%"
-        text.setPadding(dp(16), dp(16), dp(16), dp(8))
-        content.addView(text)
+        val card = MaterialCardView(this).apply {
+            tag = pool.tokenAddress
+            setCardBackgroundColor(Color.rgb(17, 23, 34))
+            radius = dp(8).toFloat()
+            cardElevation = dp(1).toFloat()
+            useCompatPadding = true
+            setContentPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val scoreText = scored.score?.let { "\${it}/100" } ?: "نامشخص"
+        val summary = TextView(this).apply {
+            text = "\${pool.name} (\${pool.symbol})\nامتیاز بازار: $scoreText  •  نقدینگی: \${pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"}\nحجم ۱ساعته: \${pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"}"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 3
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        content.addView(summary)
         addWatchlistControl(pool.tokenAddress, content)
 
-        val securityView = TextView(this)
-        securityView.setTextColor(Color.rgb(255, 190, 90))
-        securityView.textSize = 12f
-        securityView.text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
-        securityView.setPadding(dp(16), dp(4), dp(16), dp(16))
-        content.addView(securityView)
-        addSecurityRetryControl(pool.tokenAddress, content)
-        addSecurityReportControl(pool.tokenAddress, content)
+        val safetyView = TextView(this).apply {
+            text = "امنیت: NOT VERIFIED — BLOCK BUY"
+            setTextColor(Color.rgb(255, 190, 90))
+            textSize = 11f
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        content.addView(safetyView)
+        securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }.add(safetyView)
 
-        securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
-            .add(securityView)
+        val toggle = TextView(this).apply {
+            text = "جزئیات بازار و امنیت  ▾"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(7), 0, dp(3))
+            isClickable = true
+            isFocusable = true
+        }
+        val detailsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(5), 0, 0)
+        }
+        val priceChange = pool.priceChange1h?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"
+        val details = TextView(this).apply {
+            text = "شبکه: Solana  •  DEX: \${pool.dex}\nقیمت: \${pool.priceUsd?.let { formatUsd(it) } ?: "نامشخص"}\nتغییر قیمت ۱ساعته: $priceChange\nکامل بودن داده‌ها: \${scored.completeness}%\nآدرس توکن: \${pool.tokenAddress}"
+            setTextColor(Color.rgb(220, 225, 232))
+            textSize = 11f
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        detailsPanel.addView(details)
+        detailsPanel.addView(positionActionButton("کپی آدرس توکن") {
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Solana token address", pool.tokenAddress))
+            android.widget.Toast.makeText(this, "آدرس توکن کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+        }.apply {
+            textSize = 11f
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
 
+        addSecurityRetryControl(pool.tokenAddress, detailsPanel)
+        addSecurityReportControl(pool.tokenAddress, detailsPanel)
+        toggle.setOnClickListener {
+            val show = detailsPanel.visibility != View.VISIBLE
+            detailsPanel.visibility = if (show) View.VISIBLE else View.GONE
+            toggle.text = if (show) "بستن جزئیات  ▴" else "جزئیات بازار و امنیت  ▾"
+        }
+        content.addView(toggle)
+        content.addView(detailsPanel)
         card.addView(content)
-        val params = LinearLayout.LayoutParams(-1, -2)
-        params.bottomMargin = dp(12)
-        container.addView(card, params)
+        container.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun updateSecurityStatus(assessment: TokenSecurityAssessment) {
@@ -1379,14 +1454,24 @@ class MainActivity : AppCompatActivity() {
             "منبع: $source\nزمان دریافت: $fetchedAt\nرکوردهای نامعتبر: $invalid\nامتیازها فقط معیار مقدماتی بازار هستند و سیگنال خرید یا تأیید امنیت نیستند."
     }
 
+    private fun savedMarketFreshnessText(): String {
+        val lastSuccess = getSharedPreferences("dex_gem_market_state", MODE_PRIVATE)
+            .getLong("last_success_at", 0L)
+        val state = MarketDataFreshness.classify(lastSuccess, System.currentTimeMillis())
+        return "تازگی آخرین داده موفق: \${state.label}"
+    }
+
+    private fun renderSavedMarketFreshness() {
+        marketMetaView?.text = savedMarketFreshnessText()
+    }
+
     private fun showMarketError(reason: String) {
         marketListContainer?.removeAllViews()
         showPoolMessage("دریافت داده زنده استخرها ناموفق بود؛ دوباره تلاش کنید.")
-        marketStatusView?.text =
-            "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
+        marketStatusView?.text = "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
         marketMetaView?.text =
-            "جزئیات خطا: " + reason.replace(Regex("[\\r\\n\\t]+"), " ").take(240) +
-            "\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند."
+            "جزئیات خطا: " + reason.replace(Regex("[\\\\r\\\\n\\\\t]+"), " ").take(240) +
+            "\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند.\n" + savedMarketFreshnessText()
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
         homeScannerStatusView?.text =
             "● دریافت تازه ناموفق بود\n" +
@@ -1504,7 +1589,13 @@ class MainActivity : AppCompatActivity() {
                         pools.size + " استخر یکتا؛ GeckoTerminal: " + geckoPoolCount +
                         "؛ DEX Screener: " + dexScreenerPoolCount +
                         "؛ منابع پاسخ‌داده: " + successfulSources.size
+                    val successfulAt = System.currentTimeMillis()
+                    getSharedPreferences("dex_gem_market_state", MODE_PRIVATE).edit()
+                        .putLong("last_success_at", successfulAt)
+                        .apply()
+                    val freshnessLabel = MarketDataFreshness.classify(successfulAt, successfulAt).label
                     marketMetaView?.text =
+                        "تازگی داده: $freshnessLabel\n" +
                         "منابع پاسخ‌داده: " +
                         (if (successfulSources.isEmpty()) "هیچ‌کدام" else successfulSources.joinToString("، ")) +
                         "\\nتعداد دریافتی: GeckoTerminal=$geckoPoolCount | DEX Screener=$dexScreenerPoolCount" +
