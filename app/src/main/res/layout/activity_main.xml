@@ -53,7 +53,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="#292316"
-            android:text="AI AGENT  /  2.15"
+            android:text="AI AGENT  /  2.22"
             android:textColor="#D6AD55"
             android:textSize="11sp"
             android:textStyle="bold" />
