@@ -17,7 +17,7 @@ class WatchlistCsvExportTest {
         assertTrue(!csv.contains("Duplicate"))
     }
 
-    @Test fun exportsAvailableMarketSnapshotValues() {
+    @Test fun exportsAvailableMarketSnapshotValuesAsPlainDecimals() {
         val csv = WatchlistCsvExport.build(
             listOf(
                 WatchlistExportEntry(
@@ -32,8 +32,8 @@ class WatchlistCsvExportTest {
             )
         )
         assertTrue(csv.contains("\"82\""))
-        assertTrue(csv.contains("\"1.23E-5\""))
-        assertTrue(csv.contains("\"15000.0\""))
+        assertTrue(csv.contains("\"0.0000123\""))
+        assertTrue(csv.contains("\"15000\""))
         assertTrue(csv.contains("\"4200.5\""))
     }
 
