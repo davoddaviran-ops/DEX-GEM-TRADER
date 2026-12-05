@@ -1,5 +1,7 @@
 package com.memecoinhunter.app.data
 
+import java.math.BigDecimal
+
 data class WatchlistExportEntry(
     val address: String,
     val name: String,
@@ -40,7 +42,9 @@ object WatchlistCsvExport {
     }
 
     private fun Double?.csvNumber(): String =
-        this?.takeIf { it.isFinite() && it >= 0.0 }?.toString().orEmpty()
+        this?.takeIf { it.isFinite() && it >= 0.0 }
+            ?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+            .orEmpty()
 
     private fun csvCell(raw: String): String {
         val value = raw.replace("\r", " ").replace("\n", " ").trim()
