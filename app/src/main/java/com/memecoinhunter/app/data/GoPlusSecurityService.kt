@@ -24,7 +24,8 @@ data class TokenSecurityAssessment(
     val trustedToken: Int?,
     val status: String,
     val reasons: List<String>,
-    val diagnosticFields: List<String> = emptyList()
+    val diagnosticFields: List<String> = emptyList(),
+    val maliciousAddressDetected: Boolean = false
 ) {
     val buyBlocked: Boolean
         get() = true
@@ -110,6 +111,29 @@ internal fun parseGoPlusAssessment(
     val trustedToken = token.strictNumericNonNegativeInt("trusted_token")
         ?.takeIf { it in 0..1 }
 
+    // GoPlus documents malicious_address flags on creator and authority records,
+    // as well as individual transfer-hook entries. Accept only explicit flag value 1.
+    fun hasMaliciousFlag(value: Any?): Boolean = when (value) {
+        is String -> value == "1"
+        is Number -> value.toDouble() == 1.0
+        else -> false
+    }
+
+    fun containsMaliciousAddress(value: Any?): Boolean = when (value) {
+        is JSONObject -> hasMaliciousFlag(value.opt("malicious_address"))
+        is org.json.JSONArray -> (0 until value.length()).any { index ->
+            containsMaliciousAddress(value.opt(index))
+        }
+        else -> false
+    }
+
+    val maliciousAddressDetected = listOf(
+        token.opt("creator"),
+        token.optJSONObject("mintable")?.opt("authority"),
+        token.optJSONObject("metadata_mutable")?.opt("metadata_upgrade_authority"),
+        token.opt("transfer_hook")
+    ).any(::containsMaliciousAddress)
+
     val diagnosticFields = token.keys().asSequence().toList().sorted().map { key ->
         val value = token.opt(key)
         val type = when (value) {
@@ -146,6 +170,7 @@ internal fun parseGoPlusAssessment(
     if (feeUpgradable == true) reasons.add("Transfer fee configuration can be upgraded")
     if (hookPresent == true) reasons.add("Transfer hook present — behavior requires inspection")
     if (hookUpgradable == true) reasons.add("Transfer hook can be upgraded")
+    if (maliciousAddressDetected) reasons.add("GoPlus flagged a creator or authority address as malicious")
 
     if (mintable == null) reasons.add("Mint status unavailable")
     if (freezable == null) reasons.add("Freeze status unavailable")
@@ -177,7 +202,8 @@ internal fun parseGoPlusAssessment(
         defaultAccountState == "2" ||
         balanceMutable == true ||
         highTopHolderConcentration ||
-        highTopTenConcentration
+        highTopTenConcentration ||
+        maliciousAddressDetected
 
     val extendedAuthoritiesKnown = metadataMutable != null &&
         stateUpgradable != null &&
@@ -228,7 +254,8 @@ internal fun parseGoPlusAssessment(
         trustedToken = trustedToken,
         status = finalStatus,
         reasons = reasons,
-        diagnosticFields = diagnosticFields
+        diagnosticFields = diagnosticFields,
+        maliciousAddressDetected = maliciousAddressDetected
     )
 }
 
