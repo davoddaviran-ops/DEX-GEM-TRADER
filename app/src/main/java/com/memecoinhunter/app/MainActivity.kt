@@ -1720,6 +1720,9 @@ class MainActivity : AppCompatActivity() {
                     put("symbol", tokenSymbol)
                     put("tokenAddress", mint)
                     put("quantity", qty!!)
+                    put("remainingQuantity", qty!!)
+                    put("completedTakeProfits", JSONArray())
+                    put("realizedPnl", 0.0)
                     put("entryPrice", entryPrice!!)
                     put("stopLoss", stopPrice!!)
                     put("takeProfit", targetPrice!!)
@@ -1758,14 +1761,16 @@ class MainActivity : AppCompatActivity() {
                     android.widget.Toast.makeText(this, "قیمت خروج معتبر وارد کن.", android.widget.Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
+                val remaining = record.optDouble("remainingQuantity", record.optDouble("quantity"))
                 val pnl = PositionMath.calculatePnl(
                     record.optDouble("entryPrice"),
                     exitPrice,
-                    record.optDouble("quantity")
+                    remaining
                 ) ?: return@setOnClickListener
                 record.put("status", "CLOSED")
+                record.put("remainingQuantity", 0.0)
                 record.put("exitPrice", exitPrice)
-                record.put("realizedPnl", pnl)
+                record.put("realizedPnl", record.optDouble("realizedPnl", 0.0) + pnl)
                 record.put("closedAt", System.currentTimeMillis())
                 savePositionRecords(records)
                 renderPositionsPage()
@@ -1773,6 +1778,67 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun recordSimulatedTakeProfit(positionId: String, levelIndex: Int, targetPrice: Double) {
+        val records = loadPositionRecords()
+        val record = (0 until records.length())
+            .mapNotNull { index -> records.optJSONObject(index) }
+            .firstOrNull { it.optString("id") == positionId && it.optString("status") == "OPEN" }
+            ?: return
+        val livePrice = currentPositionPrice(record.optString("tokenAddress"))
+        if (livePrice == null || livePrice < targetPrice) {
+            android.widget.Toast.makeText(this, "قیمت معتبر بازار هنوز به هدف TP$levelIndex نرسیده است.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val completed = record.optJSONArray("completedTakeProfits") ?: JSONArray()
+        if (levelIndex != completed.length() + 1) {
+            android.widget.Toast.makeText(this, "ابتدا باید هدف بعدی را به‌ترتیب ثبت کنی.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if ((0 until completed.length()).any { completed.optInt(it) == levelIndex }) {
+            android.widget.Toast.makeText(this, "این سطح قبلاً در دفتر آزمایشی ثبت شده است.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val originalQuantity = record.optDouble("quantity")
+        val remaining = record.optDouble("remainingQuantity", originalQuantity)
+        val closeQuantity = PositionMath.partialCloseQuantity(originalQuantity, remaining, 25)
+            ?: return
+        val pnl = PositionMath.calculatePnl(record.optDouble("entryPrice"), livePrice, closeQuantity)
+            ?: return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("ثبت خروج پله‌ای آزمایشی — TP$levelIndex")
+            .setMessage("قیمت آخرین اسکن: ${formatUsd(livePrice)}\nمقدار خروج: ${String.format(Locale.US, "%.8f", closeQuantity)} توکن (۲۵٪ از مقدار اولیه)\nسود/زیان این بخش: ${formatUsd(pnl)}\n\nاین فقط ثبت داخلی و شبیه‌سازی است؛ هیچ تراکنشی ارسال نمی‌شود.")
+            .setNegativeButton("انصراف", null)
+            .setPositiveButton("ثبت خروج آزمایشی") { _, _ ->
+                val latestRecords = loadPositionRecords()
+                val latestRecord = (0 until latestRecords.length())
+                    .mapNotNull { index -> latestRecords.optJSONObject(index) }
+                    .firstOrNull { it.optString("id") == positionId && it.optString("status") == "OPEN" }
+                    ?: return@setPositiveButton
+                val latestCompleted = latestRecord.optJSONArray("completedTakeProfits") ?: JSONArray()
+                if (levelIndex != latestCompleted.length() + 1) return@setPositiveButton
+                if ((0 until latestCompleted.length()).any { latestCompleted.optInt(it) == levelIndex }) return@setPositiveButton
+                val latestOriginal = latestRecord.optDouble("quantity")
+                val latestRemaining = latestRecord.optDouble("remainingQuantity", latestOriginal)
+                val latestClose = PositionMath.partialCloseQuantity(latestOriginal, latestRemaining, 25) ?: return@setPositiveButton
+                val latestPnl = PositionMath.calculatePnl(latestRecord.optDouble("entryPrice"), livePrice, latestClose) ?: return@setPositiveButton
+                latestRecord.put("remainingQuantity", (latestRemaining - latestClose).coerceAtLeast(0.0))
+                latestRecord.put("realizedPnl", latestRecord.optDouble("realizedPnl", 0.0) + latestPnl)
+                latestCompleted.put(levelIndex)
+                latestRecord.put("completedTakeProfits", latestCompleted)
+                latestRecord.put("lastPartialExitPrice", livePrice)
+                latestRecord.put("lastPartialExitAt", System.currentTimeMillis())
+                if (latestCompleted.length() >= 4 || latestRecord.optDouble("remainingQuantity") <= latestOriginal * 1e-10) {
+                    latestRecord.put("status", "CLOSED")
+                    latestRecord.put("closedAt", System.currentTimeMillis())
+                    latestRecord.put("exitPrice", livePrice)
+                }
+                savePositionRecords(latestRecords)
+                renderPositionsPage()
+                android.widget.Toast.makeText(this, "خروج پله‌ای فقط در تاریخچه آزمایشی ثبت شد.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            .show()
     }
 
     private fun addPositionMetric(parent: LinearLayout, label: String, value: String, accent: Int = Color.rgb(235, 232, 224)) {
@@ -1853,6 +1919,15 @@ class MainActivity : AppCompatActivity() {
             11f, Color.rgb(210, 192, 230)
         ))
         content.addView(dashboardText("وضعیت: $level", 11f, Color.rgb(230, 215, 187)))
+        val ladder = PositionMath.buildTakeProfitLadder(entry, stop)
+        if (ladder != null) {
+            val completed = record.optJSONArray("completedTakeProfits") ?: JSONArray()
+            val ladderText = ladder.joinToString("\\n") { tp ->
+                val done = (0 until completed.length()).any { completed.optInt(it) == tp.index }
+                "TP${tp.index}: ${formatUsd(tp.price)}  •  ۲۵٪  •  ${if (done) "ثبت‌شده" else "در انتظار"}"
+            }
+            content.addView(dashboardText("نردبان حد سود\\n$ladderText", 10f, Color.rgb(210, 192, 230)))
+        }
         val mint = record.optString("tokenAddress")
         content.addView(dashboardText("Mint: ${if (mint.length > 18) mint.take(9) + "…" + mint.takeLast(7) else mint}", 9f, Color.rgb(132, 143, 159)))
         card.addView(content)
@@ -1865,7 +1940,7 @@ class MainActivity : AppCompatActivity() {
         val items = (0 until records.length()).mapNotNull { records.optJSONObject(it) }
         val openItems = items.filter { it.optString("status") == "OPEN" }.reversed()
         val closedItems = items.filter { it.optString("status") == "CLOSED" }.reversed()
-        val realizedTotal = closedItems.sumOf { it.optDouble("realizedPnl", 0.0) }
+        val realizedTotal = items.sumOf { it.optDouble("realizedPnl", 0.0) }
         val livePnlValues = openItems.mapNotNull { record ->
             currentPositionPrice(record.optString("tokenAddress"))?.let { price ->
                 PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity"))
@@ -1883,7 +1958,8 @@ class MainActivity : AppCompatActivity() {
         openItems.forEach { record ->
             val entryPrice = record.optDouble("entryPrice")
             val currentPrice = currentPositionPrice(record.optString("tokenAddress"))
-            val pnl = currentPrice?.let { PositionMath.calculatePnl(entryPrice, it, record.optDouble("quantity")) }
+            val remainingQuantity = record.optDouble("remainingQuantity", record.optDouble("quantity"))
+            val pnl = currentPrice?.let { PositionMath.calculatePnl(entryPrice, it, remainingQuantity) }
             val pnlPercent = currentPrice?.let { PositionMath.calculatePnlPercent(entryPrice, it) }
             val rr = PositionMath.riskRewardRatio(entryPrice, record.optDouble("stopLoss"), record.optDouble("takeProfit"))
             val level = when {
@@ -1893,7 +1969,17 @@ class MainActivity : AppCompatActivity() {
                 else -> "داخل محدوده برنامه‌ریزی‌شده"
             }
             addPositionVisualCard(record, currentPrice, pnl, pnlPercent, rr, level)
-            root.addView(positionActionButton("بستن پوزیشن آزمایشی") {
+            val ladder = PositionMath.buildTakeProfitLadder(entryPrice, record.optDouble("stopLoss"))
+            val completed = record.optJSONArray("completedTakeProfits") ?: JSONArray()
+            val nextTakeProfitIndex = completed.length() + 1
+            ladder?.forEach { tp ->
+                if (tp.index == nextTakeProfitIndex && currentPrice != null && currentPrice >= tp.price) {
+                    root.addView(positionActionButton("ثبت خروج آزمایشی ۲۵٪ — TP${tp.index}") {
+                        recordSimulatedTakeProfit(record.optString("id"), tp.index, tp.price)
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                }
+            }
+            root.addView(positionActionButton("بستن باقی‌مانده پوزیشن آزمایشی") {
                 closeSimulatedPosition(record.optString("id"))
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
         }

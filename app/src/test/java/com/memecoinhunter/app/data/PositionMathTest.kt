@@ -49,6 +49,16 @@ class PositionMathTest {
     }
 
     @Test
+    fun calculatesPartialCloseQuantityFromOriginalSizeAndCapsAtRemaining() {
+        assertEquals(25.0, PositionMath.partialCloseQuantity(100.0, 100.0, 25)!!, 0.0000001)
+        assertEquals(25.0, PositionMath.partialCloseQuantity(100.0, 50.0, 25)!!, 0.0000001)
+        assertEquals(10.0, PositionMath.partialCloseQuantity(100.0, 10.0, 25)!!, 0.0000001)
+        assertNull(PositionMath.partialCloseQuantity(0.0, 10.0, 25))
+        assertNull(PositionMath.partialCloseQuantity(100.0, 0.0, 25))
+        assertNull(PositionMath.partialCloseQuantity(100.0, 10.0, 0))
+    }
+
+    @Test
     fun calculatesRiskRewardRatio() {
         assertEquals(2.0, PositionMath.riskRewardRatio(10.0, 9.0, 12.0)!!, 0.0000001)
         assertNull(PositionMath.riskRewardRatio(10.0, 10.0, 12.0))

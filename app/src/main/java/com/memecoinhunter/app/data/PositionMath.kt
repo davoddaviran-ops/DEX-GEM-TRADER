@@ -32,6 +32,18 @@ object PositionMath {
             )
         }
     }
+    fun partialCloseQuantity(
+        originalQuantity: Double,
+        remainingQuantity: Double,
+        closePercent: Int
+    ): Double? {
+        if (!originalQuantity.isFinite() || !remainingQuantity.isFinite() ||
+            originalQuantity <= 0.0 || remainingQuantity <= 0.0 ||
+            remainingQuantity > originalQuantity || closePercent !in 1..100
+        ) return null
+        return (originalQuantity * closePercent / 100.0).coerceAtMost(remainingQuantity)
+    }
+
     fun isValidLongPlan(
         quantity: Double,
         entryPrice: Double,
