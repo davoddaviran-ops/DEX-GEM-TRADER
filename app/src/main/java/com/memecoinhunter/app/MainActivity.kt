@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     // Refresh market data every 60 seconds while the app is in the foreground.
     private val autoRefreshIntervalMs = 60_000L
     @Volatile private var autoRefreshEnabled = false
+    private var agentEnabled = false
     private val autoRefreshRunnable = object : Runnable {
         override fun run() {
             if (!autoRefreshEnabled || isFinishing || isDestroyed) return
@@ -132,6 +133,7 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        agentEnabled = getSharedPreferences("dex_gem_agent", MODE_PRIVATE).getBoolean("enabled", false)
         showPreviousCrashReport()
         // Background alert setup must never prevent the main scanner UI from opening.
         // WorkManager initialization can fail on some device configurations; keep launch resilient.
@@ -192,7 +194,7 @@ class MainActivity : AppCompatActivity() {
         fetchData()
 
         runCatching { MarketAlertNotifications.createChannel(this) }
-        runCatching { scheduleBackgroundAlertChecks() }
+        if (agentEnabled) runCatching { scheduleBackgroundAlertChecks() }
         runCatching { requestNotificationPermissionIfNeeded() }
     }
 
@@ -216,6 +218,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleBackgroundAlertChecks() {
+        if (!agentEnabled) {
+            runCatching { WorkManager.getInstance(applicationContext).cancelUniqueWork(BackgroundMarketAlertWorker.UNIQUE_WORK_NAME) }
+            return
+        }
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -1381,6 +1387,7 @@ class MainActivity : AppCompatActivity() {
                     statusView?.text = "● اتصال زنده بازار برقرار است"
                     persistAndRenderAlerts(marketAlerts)
                     updateHomeDashboard(scoredPools, marketAlerts)
+                    renderSimpleDashboard()
                     renderSignals(scoredPools)
                     if (activeToolPage == "scanner") renderToolPage("scanner")
                     marketStatusView?.text =
@@ -1430,9 +1437,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        autoRefreshEnabled = true
+        autoRefreshEnabled = agentEnabled
         mainHandler.removeCallbacks(autoRefreshRunnable)
-        mainHandler.postDelayed(autoRefreshRunnable, autoRefreshIntervalMs)
+        if (agentEnabled) mainHandler.postDelayed(autoRefreshRunnable, autoRefreshIntervalMs)
     }
 
     override fun onPause() {
@@ -1442,6 +1449,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchData() {
+        if (!agentEnabled) {
+            statusView?.text = "ربات خاموش است؛ برای شروع پایش، دکمه روشن را بزن."
+            refreshView?.text = "ربات خاموش"
+            showPoolMessage("پایش متوقف است.")
+            renderSimpleDashboard()
+            return
+        }
         statusView?.text = "در حال اتصال به منبع داده زنده..."
         refreshView?.text = "در حال اجرای اسکن..."
         showPoolMessage("در حال دریافت فهرست زنده استخرها...")
@@ -1450,7 +1464,93 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMoreMenu() {
-        openToolPage("modules")
+        navigateToDashboard()
+    }
+
+    private fun navigateToDashboard() {
+        val ids = intArrayOf(R.id.page_home, R.id.page_market, R.id.page_pools, R.id.page_signals, R.id.page_tools)
+        ids.forEach { id -> findViewById<View>(id)?.visibility = if (id == R.id.page_home) View.VISIBLE else View.GONE }
+        renderSimpleDashboard()
+    }
+
+    private fun setAgentEnabled(enabled: Boolean) {
+        agentEnabled = enabled
+        getSharedPreferences("dex_gem_agent", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+        autoRefreshEnabled = enabled
+        mainHandler.removeCallbacks(autoRefreshRunnable)
+        if (enabled) {
+            refreshMarketOnly()
+            mainHandler.postDelayed(autoRefreshRunnable, autoRefreshIntervalMs)
+            runCatching { scheduleBackgroundAlertChecks() }
+        } else {
+            runCatching { WorkManager.getInstance(applicationContext).cancelUniqueWork(BackgroundMarketAlertWorker.UNIQUE_WORK_NAME) }
+        }
+        renderSimpleDashboard()
+    }
+
+    private fun dashboardText(value: String, size: Float = 13f, color: Int = Color.rgb(235, 232, 224), bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+        }
+
+    private fun addDashboardCard(root: LinearLayout, title: String, body: String, accent: Int = Color.rgb(214, 173, 85)) {
+        val card = MaterialCardView(this).apply {
+            radius = dp(15).toFloat()
+            cardElevation = dp(1).toFloat()
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
+            strokeWidth = dp(1)
+            strokeColor = Color.rgb(43, 59, 77)
+            setContentPadding(dp(14), dp(11), dp(14), dp(11))
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        content.addView(dashboardText(title, 14f, accent, true))
+        content.addView(dashboardText(body, 12f, Color.rgb(207, 216, 226)))
+        card.addView(content)
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+    }
+
+    private fun renderSimpleDashboard() {
+        val page = findViewById<android.widget.ScrollView>(R.id.page_home) ?: return
+        val root = page.getChildAt(0) as? LinearLayout ?: return
+        root.removeAllViews()
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.addView(dashboardText("DEX GEM TRADER", 21f, Color.WHITE, true))
+        root.addView(dashboardText("داشبورد مدیریت ربات سولانا", 12f, Color.rgb(146, 156, 169)))
+        val toggle = TextView(this).apply {
+            text = if (agentEnabled) "●  ربات روشن است  |  برای خاموش‌کردن لمس کن" else "○  ربات خاموش است  |  برای روشن‌کردن لمس کن"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            setTextColor(if (agentEnabled) Color.rgb(8, 24, 18) else Color.rgb(17, 23, 34))
+            setPadding(dp(14), dp(18), dp(14), dp(18))
+            background = GradientDrawable().apply {
+                setColor(if (agentEnabled) Color.rgb(119, 221, 176) else Color.rgb(214, 173, 85))
+                cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { setAgentEnabled(!agentEnabled) }
+        }
+        root.addView(toggle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16); bottomMargin = dp(12) })
+        val records = loadPositionRecords()
+        val items = (0 until records.length()).mapNotNull { records.optJSONObject(it) }
+        val openItems = items.filter { it.optString("status") == "OPEN" }
+        val closedItems = items.filter { it.optString("status") == "CLOSED" }
+        val realized = closedItems.sumOf { it.optDouble("realizedPnl", 0.0) }
+        val unrealized = openItems.sumOf { record -> currentPositionPrice(record.optString("tokenAddress"))?.let { price -> PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity")) } ?: 0.0 }
+        addDashboardCard(root, "پوزیشن‌های باز: ${openItems.size}", "سود/زیان باز: ${formatUsd(unrealized)}")
+        addDashboardCard(root, "توکن‌های ثبت‌شده در تاریخچه: ${closedItems.size}", "این سوابق فعلاً ثبت‌های آزمایشی داخل برنامه هستند؛ نه معاملات آن‌چین.")
+        addDashboardCard(root, "سود و ضرر", "تحقق‌یافته: ${formatUsd(realized)}\nبازِ قابل محاسبه: ${formatUsd(unrealized)}\nمجموع قابل محاسبه: ${formatUsd(realized + unrealized)}")
+        addDashboardCard(root, "کیف پول", "وضعیت: متصل نیست\nموجودی: تا اتصال رسمی کیف پول، قابل دریافت نیست.", Color.rgb(119, 221, 176))
+        addDashboardCard(root, "وضعیت پایش", if (agentEnabled) "پایش بازار فعال است؛ فقط داده‌خوانی و تحلیل انجام می‌شود." else "پایش متوقف است. خریدوفروش و امضای تراکنش در این نسخه قفل است.", if (agentEnabled) Color.rgb(119, 221, 176) else Color.rgb(255, 190, 90))
+        root.addView(positionActionButton("مشاهده پوزیشن‌های باز") { openToolPage("positions") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        root.addView(positionActionButton("مشاهده توکن‌های معامله‌شده / تاریخچه") { openToolPage("history") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        root.addView(positionActionButton("مشاهده کیف پول") { openToolPage("wallet") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
     }
 
     private fun openToolPage(page: String) {
@@ -1738,6 +1838,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderHistoryPage() {
+        val root = toolPageContent ?: return
+        val records = loadPositionRecords()
+        val closed = (0 until records.length()).mapNotNull { records.optJSONObject(it) }.filter { it.optString("status") == "CLOSED" }.reversed()
+        val total = closed.sumOf { it.optDouble("realizedPnl", 0.0) }
+        addToolCard("توکن‌های معامله‌شده / تاریخچه آزمایشی", "تعداد رکوردهای بسته: ${closed.size}\nسود/زیان تحقق‌یافته: ${formatUsd(total)}")
+        if (closed.isEmpty()) addToolCard("تاریخچه خالی است", "پس از ثبت و بستن پوزیشن آزمایشی، توکن در این بخش نمایش داده می‌شود.")
+        closed.forEach { record ->
+            val pnl = record.optDouble("realizedPnl", 0.0)
+            addToolCard("${record.optString("tokenName")} (${record.optString("symbol")})", "ورود: ${formatUsd(record.optDouble("entryPrice"))}\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\nسود/زیان: ${formatUsd(pnl)}\nوضعیت: بسته‌شده آزمایشی", if (pnl >= 0.0) Color.rgb(119, 221, 176) else Color.rgb(255, 130, 130))
+        }
+    }
+
     private fun renderToolPage(page: String) {
         val root = toolPageContent ?: return
         root.removeAllViews()
@@ -1756,7 +1869,7 @@ class MainActivity : AppCompatActivity() {
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
-            text = "‹  بازگشت به همه ماژول‌ها"
+            text = "‹  بازگشت به داشبورد"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.rgb(226, 189, 104))
@@ -1764,7 +1877,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(3), dp(8), dp(3), dp(12))
             isClickable = true
             isFocusable = true
-            setOnClickListener { openToolPage("modules") }
+            setOnClickListener { navigateToDashboard() }
         }
         root.addView(back)
 
@@ -1874,6 +1987,9 @@ class MainActivity : AppCompatActivity() {
             "positions" -> {
                 renderPositionsPage()
             }
+            "history" -> {
+                renderHistoryPage()
+            }
             "wallet" -> {
                 addToolCard("اتصال کیف پول", "این بخش در حال آماده‌سازی رابط اتصال امن است. اتصال واقعی MetaMask و Trust Wallet هنوز فعال نشده و هیچ آدرسی از شما دریافت نمی‌شود.")
                 addToolCard("MetaMask", "اتصال از طریق کیف پول رسمی و تأییدشده؛ بدون وارد کردن عبارت بازیابی یا کلید خصوصی در DEX GEM TRADER.\nوضعیت: در مرحله طراحی")
@@ -1932,54 +2048,17 @@ class MainActivity : AppCompatActivity() {
 
     fun navigateToPage(view: View) {
         val page = view.tag?.toString() ?: return
-        if (page == "more") {
-            showMoreMenu()
-            return
-        }
-
-        val selectedPage = when (page) {
-            "home" -> R.id.page_home
-            "market" -> R.id.page_market
-            "pools" -> R.id.page_pools
-            "signals" -> R.id.page_signals
-            else -> return
-        }
-
-        val pageIds = intArrayOf(
-            R.id.page_home, R.id.page_market,
-            R.id.page_pools, R.id.page_signals, R.id.page_tools
-        )
-        for (id in pageIds) {
-            findViewById<View>(id)?.visibility =
-                if (id == selectedPage) View.VISIBLE else View.GONE
-        }
-
-        val names = arrayOf("home", "market", "pools", "signals")
-        val navIds = intArrayOf(
-            R.id.nav_home, R.id.nav_market,
-            R.id.nav_pools, R.id.nav_signals
-        )
-        val iconIds = intArrayOf(
-            R.id.nav_home_icon, R.id.nav_market_icon,
-            R.id.nav_pools_icon, R.id.nav_signals_icon
-        )
-        val labelIds = intArrayOf(
-            R.id.nav_home_label, R.id.nav_market_label,
-            R.id.nav_pools_label, R.id.nav_signals_label
-        )
-
-        if (page == "market") {
-            refreshMarketOnly()
-        }
-
+        if (page == "home") navigateToDashboard() else if (page in setOf("positions", "history", "wallet")) openToolPage(page)
+        val names = arrayOf("home", "positions", "history", "wallet")
+        val navIds = intArrayOf(R.id.nav_home, R.id.nav_market, R.id.nav_pools, R.id.nav_signals)
+        val iconIds = intArrayOf(R.id.nav_home_icon, R.id.nav_market_icon, R.id.nav_pools_icon, R.id.nav_signals_icon)
+        val labelIds = intArrayOf(R.id.nav_home_label, R.id.nav_market_label, R.id.nav_pools_label, R.id.nav_signals_label)
         for (i in names.indices) {
             val active = names[i] == page
-            val color = if (active) Color.parseColor("#E2BD68")
-                else Color.parseColor("#7D8B9D")
+            val color = if (active) Color.parseColor("#E2BD68") else Color.parseColor("#7D8B9D")
             findViewById<TextView>(iconIds[i])?.setTextColor(color)
             findViewById<TextView>(labelIds[i])?.setTextColor(color)
-            findViewById<View>(navIds[i])?.background =
-                if (active) getDrawable(R.drawable.bg_nobitex_nav_active) else null
+            findViewById<View>(navIds[i])?.background = if (active) getDrawable(R.drawable.bg_nobitex_nav_active) else null
         }
     }
 
