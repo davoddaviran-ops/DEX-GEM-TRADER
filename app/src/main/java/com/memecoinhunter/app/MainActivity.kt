@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        findViewById<TextView>(R.id.app_version_badge)?.text = "SCANNER  /  v${BuildConfig.VERSION_NAME}"
         findViewById<TextView>(R.id.tool_back_button)?.setOnClickListener { navigateToDashboard() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
