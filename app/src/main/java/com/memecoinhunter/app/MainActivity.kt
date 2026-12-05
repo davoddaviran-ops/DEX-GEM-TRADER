@@ -464,7 +464,8 @@ class MainActivity : AppCompatActivity() {
                 score = scored?.score,
                 priceUsd = pool?.priceUsd,
                 liquidityUsd = pool?.liquidityUsd,
-                volume1hUsd = pool?.volume1hUsd
+                volume1hUsd = pool?.volume1hUsd,
+                priceChange1hPercent = pool?.priceChange1h
             )
         }
         val csv = WatchlistCsvExport.build(rows)
