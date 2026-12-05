@@ -1775,6 +1775,90 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun addPositionMetric(parent: LinearLayout, label: String, value: String, accent: Int = Color.rgb(235, 232, 224)) {
+        val cell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(7), dp(10), dp(7), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 20, 38))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(67, 52, 86))
+            }
+        }
+        cell.addView(dashboardText(label, 10f, Color.rgb(160, 151, 173)))
+        cell.addView(dashboardText(value, 13f, accent, true))
+        parent.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(5)
+        })
+    }
+
+    private fun addPositionVisualCard(record: JSONObject, currentPrice: Double?, pnl: Double?, pnlPercent: Double?, rr: Double?, level: String) {
+        val root = toolPageContent ?: return
+        val entry = record.optDouble("entryPrice")
+        val stop = record.optDouble("stopLoss")
+        val target = record.optDouble("takeProfit")
+        val accent = if ((pnl ?: 0.0) >= 0.0) Color.rgb(90, 224, 178) else Color.rgb(255, 112, 145)
+        val card = MaterialCardView(this).apply {
+            radius = dp(17).toFloat()
+            cardElevation = dp(2).toFloat()
+            setCardBackgroundColor(Color.rgb(15, 13, 25))
+            strokeWidth = dp(1)
+            strokeColor = Color.rgb(65, 48, 83)
+            setContentPadding(dp(14), dp(13), dp(14), dp(13))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        header.addView(dashboardText("${record.optString("symbol")}  •  ${record.optString("tokenName")}", 16f, Color.WHITE, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val badge = TextView(this).apply {
+            text = "SIMULATED"
+            textSize = 9f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(244, 202, 111))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(48, 36, 24))
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        header.addView(badge)
+        content.addView(header)
+        content.addView(dashboardText(
+            if (currentPrice != null) "قیمت فعلی: ${formatUsd(currentPrice)}" else "قیمت فعلی: در داده‌های آخرین اسکن موجود نیست",
+            11f, Color.rgb(164, 174, 190)
+        ))
+        content.addView(dashboardText(if (pnl != null) formatUsd(pnl) else "نامشخص", 23f,
+            if (pnl == null) Color.LTGRAY else accent, true))
+        content.addView(dashboardText(
+            pnlPercent?.let { String.format(Locale.US, "%+.2f%% سود/زیان شناور", it) } ?: "درصد سود/زیان فعلاً قابل محاسبه نیست",
+            10f, Color.rgb(139, 132, 151)
+        ))
+        val metrics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        addPositionMetric(metrics, "حد ضرر", formatUsd(stop), Color.rgb(255, 125, 150))
+        addPositionMetric(metrics, "قیمت ورود", formatUsd(entry), Color.WHITE)
+        addPositionMetric(metrics, "هدف قیمتی", formatUsd(target), Color.rgb(90, 224, 178))
+        content.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        content.addView(dashboardText(
+            "نسبت ریسک به بازده: ${rr?.let { String.format(Locale.US, "%.2f : 1", it) } ?: "نامعتبر"}",
+            11f, Color.rgb(210, 192, 230)
+        ))
+        content.addView(dashboardText("وضعیت: $level", 11f, Color.rgb(230, 215, 187)))
+        val mint = record.optString("tokenAddress")
+        content.addView(dashboardText("Mint: ${if (mint.length > 18) mint.take(9) + "…" + mint.takeLast(7) else mint}", 9f, Color.rgb(132, 143, 159)))
+        card.addView(content)
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+    }
+
     private fun renderPositionsPage() {
         val root = toolPageContent ?: return
         val records = loadPositionRecords()
@@ -1787,55 +1871,39 @@ class MainActivity : AppCompatActivity() {
                 PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity"))
             }
         }
-        addToolCard(
-            "داشبورد پوزیشن‌ها",
-            "باز: ${openItems.size}   •   بسته: ${closedItems.size}\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}\nسود/زیان بازِ قابل محاسبه: ${formatUsd(livePnlValues.sum())}\nقیمت زنده فقط وقتی نمایش داده می‌شود که توکن در داده‌های آخرین اسکن پیدا شود."
-        )
-        addToolCard(
-            "حالت ایمن",
-            "SIMULATION / MANUAL TRACKING ONLY\nثبت پوزیشن، حد ضرر و حد سود صرفاً برای پیگیری است. این ماژول کیف پول را متصل نمی‌کند، سفارش نمی‌فرستد و خریدوفروش انجام نمی‌دهد.",
-            Color.rgb(255, 190, 90)
-        )
-        root.addView(positionActionButton("＋  ثبت پوزیشن آزمایشی") {
-            openSimulatedPositionDialog()
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(14)
-        })
-        addToolCard("پوزیشن‌های باز", "تعداد: ${openItems.size}")
-        if (openItems.isEmpty()) {
-            addToolCard("پوزیشن بازی ثبت نشده", "از دکمه ثبت پوزیشن آزمایشی برای افزودن یک رکورد دستی استفاده کن.")
-        }
+        addToolCard("DEX GEM  /  مدیریت پوزیشن",
+            "SOLANA SPOT TRACKER  •  OPEN ${openItems.size}  •  CLOSED ${closedItems.size}\\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}\\nسود/زیان بازِ قابل محاسبه: ${formatUsd(livePnlValues.sum())}")
+        addToolCard("حالت شبیه‌سازی امن",
+            "این صفحه دفتر ثبت و پایش پوزیشن است. قیمت زنده فقط در صورت وجود داده معتبر از آخرین اسکن نمایش داده می‌شود. هیچ سفارش، امضا یا تراکنش آن‌چین اجرا نمی‌شود.",
+            Color.rgb(244, 202, 111))
+        root.addView(positionActionButton("＋  ثبت پوزیشن آزمایشی") { openSimulatedPositionDialog() },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        addToolCard("پوزیشن‌های باز", "تعداد پوزیشن‌های باز: ${openItems.size}")
+        if (openItems.isEmpty()) addToolCard("هنوز پوزیشن بازی وجود ندارد", "با ثبت یک پوزیشن آزمایشی، قیمت ورود، حد ضرر و هدف را دنبال کن.")
         openItems.forEach { record ->
             val entryPrice = record.optDouble("entryPrice")
-            val qty = record.optDouble("quantity")
             val currentPrice = currentPositionPrice(record.optString("tokenAddress"))
-            val pnl = currentPrice?.let { PositionMath.calculatePnl(entryPrice, it, qty) }
+            val pnl = currentPrice?.let { PositionMath.calculatePnl(entryPrice, it, record.optDouble("quantity")) }
             val pnlPercent = currentPrice?.let { PositionMath.calculatePnlPercent(entryPrice, it) }
             val rr = PositionMath.riskRewardRatio(entryPrice, record.optDouble("stopLoss"), record.optDouble("takeProfit"))
             val level = when {
                 currentPrice == null -> "قیمت زنده در اسکن فعلی موجود نیست"
-                currentPrice <= record.optDouble("stopLoss") -> "قیمت به حد ضرر رسیده؛ بررسی دستی لازم است"
-                currentPrice >= record.optDouble("takeProfit") -> "قیمت به حد سود رسیده؛ بررسی دستی لازم است"
-                else -> "در محدودهٔ برنامه"
+                currentPrice <= record.optDouble("stopLoss") -> "به محدوده حد ضرر رسیده؛ بررسی دستی لازم است"
+                currentPrice >= record.optDouble("takeProfit") -> "به هدف قیمتی رسیده؛ بررسی دستی لازم است"
+                else -> "داخل محدوده برنامه‌ریزی‌شده"
             }
-            addToolCard(
-                "${record.optString("tokenName")} (${record.optString("symbol")})",
-                "مقدار: ${String.format(Locale.US, "%,.6f", qty)}\nقیمت ورود: ${formatUsd(entryPrice)}\nقیمت فعلی: ${currentPrice?.let { formatUsd(it) } ?: "ناموجود"}\nسود/زیان باز: ${pnl?.let { formatUsd(it) } ?: "قابل محاسبه نیست"} ${pnlPercent?.let { "(${String.format(Locale.US, "%.2f%%", it)})" } ?: ""}\nحد ضرر: ${formatUsd(record.optDouble("stopLoss"))}\nحد سود: ${formatUsd(record.optDouble("takeProfit"))}\nنسبت ریسک به بازده: ${rr?.let { String.format(Locale.US, "%.2f", it) } ?: "نامعتبر"}\nوضعیت: $level\nMint: ${record.optString("tokenAddress")}"
-            )
+            addPositionVisualCard(record, currentPrice, pnl, pnlPercent, rr, level)
             root.addView(positionActionButton("بستن پوزیشن آزمایشی") {
                 closeSimulatedPosition(record.optString("id"))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
-            })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
         }
-        addToolCard("پوزیشن‌های بسته", "تعداد: ${closedItems.size}")
-        if (closedItems.isEmpty()) addToolCard("تاریخچه خالی است", "پس از بستن دستی یک پوزیشن آزمایشی، نتیجه در این بخش ثبت می‌شود.")
+        addToolCard("خلاصه عملکرد", "پوزیشن‌های بسته: ${closedItems.size}\\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}")
+        if (closedItems.isEmpty()) addToolCard("تاریخچه خالی است", "پس از بستن دستی یک پوزیشن آزمایشی، نتیجه اینجا ثبت می‌شود.")
         closedItems.forEach { record ->
             val pnl = record.optDouble("realizedPnl", 0.0)
-            addToolCard(
-                "${record.optString("tokenName")} (${record.optString("symbol")})  •  ${if (pnl >= 0.0) "سود" else "زیان"}",
-                "مقدار: ${String.format(Locale.US, "%,.6f", record.optDouble("quantity"))}\nورود: ${formatUsd(record.optDouble("entryPrice"))}\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\nسود/زیان تحقق‌یافته: ${formatUsd(pnl)}\nوضعیت: بسته‌شده آزمایشی"
-            )
+            addToolCard("${record.optString("symbol")}  •  ${record.optString("tokenName")}",
+                "ورود: ${formatUsd(record.optDouble("entryPrice"))}\\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\\nنتیجه: ${formatUsd(pnl)}\\nوضعیت: بسته‌شده آزمایشی",
+                if (pnl >= 0.0) Color.rgb(90, 224, 178) else Color.rgb(255, 112, 145))
         }
     }
 
