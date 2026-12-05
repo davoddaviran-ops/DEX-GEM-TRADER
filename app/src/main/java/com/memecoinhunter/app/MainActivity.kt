@@ -42,6 +42,8 @@ import com.memecoinhunter.app.data.MarketSortOrder
 import com.memecoinhunter.app.data.MarketPoolFilter
 import com.memecoinhunter.app.data.MarketSnapshot
 import com.memecoinhunter.app.data.MarketAlert
+import com.memecoinhunter.app.data.MarketSourceBatch
+import com.memecoinhunter.app.data.MarketSourceMerger
 import com.memecoinhunter.app.data.MarketAlertEngine
 import com.memecoinhunter.app.data.MarketAlertType
 import com.memecoinhunter.app.data.MarketAlertTypeFilter
@@ -1329,12 +1331,7 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             var success = false
             try {
-                val parser = DexPoolParser()
-                val allPools = mutableListOf<DexPool>()
-                val successfulSources = mutableListOf<String>()
-                val failedSources = mutableListOf<String>()
-                var geckoPoolCount = 0
-                var dexScreenerPoolCount = 0
+                val sourceBatches = mutableListOf<MarketSourceBatch>()
 
                 // GeckoTerminal supplies newly created Solana pools.
                 try {
@@ -1342,37 +1339,49 @@ class MainActivity : AppCompatActivity() {
                         "https://api.geckoterminal.com/api/v2/networks/solana/new_pools" +
                             "?include=base_token,quote_token,dex"
                     val json = DexMarketService().getJson(endpoint)
-                    val sourcePools = parser.parse(json)
-                    geckoPoolCount = sourcePools.size
-                    allPools.addAll(sourcePools)
-                    successfulSources.add("GeckoTerminal")
+                    sourceBatches.add(
+                        MarketSourceBatch("GeckoTerminal", DexPoolParser().parse(json))
+                    )
                 } catch (e: Exception) {
-                    failedSources.add(
-                        "GeckoTerminal: " + (e.message ?: e.javaClass.simpleName)
+                    sourceBatches.add(
+                        MarketSourceBatch(
+                            "GeckoTerminal",
+                            emptyList(),
+                            e.message ?: e.javaClass.simpleName
+                        )
                     )
                 }
 
-                // DEX Screener adds recently profiled and boosted Solana tokens.
-                // A failure here must not discard valid GeckoTerminal results.
+                // DEX Screener is independent; its failure must not discard GeckoTerminal data.
                 try {
-                    val dexScreenerPools = DexScreenerService().fetchSolanaPools(maxTokens = 30)
-                    dexScreenerPoolCount = dexScreenerPools.size
-                    allPools.addAll(dexScreenerPools)
-                    successfulSources.add("DEX Screener")
+                    sourceBatches.add(
+                        MarketSourceBatch(
+                            "DEX Screener",
+                            DexScreenerService().fetchSolanaPools(maxTokens = 30)
+                        )
+                    )
                 } catch (e: Exception) {
-                    failedSources.add(
-                        "DEX Screener: " + (e.message ?: e.javaClass.simpleName)
+                    sourceBatches.add(
+                        MarketSourceBatch(
+                            "DEX Screener",
+                            emptyList(),
+                            e.message ?: e.javaClass.simpleName
+                        )
                     )
                 }
 
-                // Keep one entry per pool. GeckoTerminal results are added first,
-                // so their records win if both providers describe the same pool.
-                val pools = allPools.distinctBy { it.network + ":" + it.address }
+                // Preserve GeckoTerminal priority for duplicate pool records.
+                val mergedSources = MarketSourceMerger.merge(sourceBatches)
+                val pools = mergedSources.pools
+                val successfulSources = mergedSources.successfulSources
+                val failedSources = mergedSources.failedSources
+                val geckoPoolCount = mergedSources.sourcePoolCounts["GeckoTerminal"] ?: 0
+                val dexScreenerPoolCount = mergedSources.sourcePoolCounts["DEX Screener"] ?: 0
                 if (pools.isEmpty()) {
                     throw IllegalStateException(
-                        "No market pools returned. GeckoTerminal=$geckoPoolCount, " +
-                            "DEX Screener=$dexScreenerPoolCount. " +
-                            failedSources.joinToString(" | ").ifBlank { "Both sources returned no usable pools." }
+                        "No market pools returned by any source: " +
+                            failedSources.joinToString(" | ")
+                                .ifBlank { "Both sources returned no usable pools." }
                     )
                 }
 
