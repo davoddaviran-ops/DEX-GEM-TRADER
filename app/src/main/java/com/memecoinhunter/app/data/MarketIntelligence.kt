@@ -209,6 +209,30 @@ object MarketAlertEngine {
 }
 
 
+/**
+ * Suppresses repeated notifications for the same token and alert category.
+ * The caller persists timestamps so cooldown survives worker restarts.
+ */
+object MarketAlertCooldownFilter {
+    const val DEFAULT_COOLDOWN_MS = 6 * 60 * 60 * 1_000L
+
+    fun key(alert: MarketAlert): String = "${alert.tokenAddress}:${alert.type.name}"
+
+    fun filter(
+        alerts: List<MarketAlert>,
+        lastSentAt: Map<String, Long>,
+        nowMillis: Long,
+        cooldownMs: Long = DEFAULT_COOLDOWN_MS
+    ): List<MarketAlert> {
+        if (cooldownMs <= 0L) return alerts
+        return alerts.filter { alert ->
+            val previous = lastSentAt[key(alert)] ?: return@filter true
+            previous <= 0L || (nowMillis >= previous && nowMillis - previous >= cooldownMs)
+        }
+    }
+}
+
+
 object MarketAlertTypeFilter {
     fun filter(
         alerts: List<MarketAlert>,
