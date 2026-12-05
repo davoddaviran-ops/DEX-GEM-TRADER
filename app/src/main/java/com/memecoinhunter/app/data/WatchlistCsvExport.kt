@@ -38,7 +38,7 @@ object WatchlistCsvExport {
                 append(',')
                 append(csvCell(entry.volume1hUsd.csvNumber()))
                 append(',')
-                append(csvCell(entry.priceChange1hPercent.csvSignedNumber()))
+                append(csvNumericCell(entry.priceChange1hPercent.csvSignedNumber()))
                 appendLine()
             }
         }
@@ -53,6 +53,9 @@ object WatchlistCsvExport {
         this?.takeIf { it.isFinite() }
             ?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
             .orEmpty()
+
+    /** Numeric cells are generated only from finite parsed numbers, so a minus sign is data, not a formula. */
+    private fun csvNumericCell(raw: String): String = "\"" + raw + "\""
 
     private fun csvCell(raw: String): String {
         val value = raw.replace("\r", " ").replace("\n", " ").trim()
