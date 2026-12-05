@@ -52,6 +52,9 @@ import com.memecoinhunter.app.data.BackgroundMarketAlertWorker
 import com.memecoinhunter.app.data.MarketAlertNotifications
 import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import com.memecoinhunter.app.data.PositionMath
+import com.memecoinhunter.app.data.MarketDataFreshness
+import com.memecoinhunter.app.data.WatchlistCsvExport
+import com.memecoinhunter.app.data.WatchlistExportEntry
 import com.memecoinhunter.app.data.isValidSolanaAddress
 import org.json.JSONObject
 import org.json.JSONArray
@@ -955,9 +958,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val scoreText = scored.score?.let { "\${it}/100" } ?: "نامشخص"
+        val scoreText = scored.score?.let { "${it}/100" } ?: "نامشخص"
         val summary = TextView(this).apply {
-            text = "\${pool.name} (\${pool.symbol})\nامتیاز بازار: $scoreText  •  نقدینگی: \${pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"}\nحجم ۱ساعته: \${pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"}"
+            text = "${pool.name} (${pool.symbol})\nامتیاز بازار: $scoreText  •  نقدینگی: ${pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"}\nحجم ۱ساعته: ${pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"}"
             setTextColor(Color.WHITE)
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
@@ -992,7 +995,7 @@ class MainActivity : AppCompatActivity() {
         }
         val priceChange = pool.priceChange1h?.let { String.format(Locale.US, "%.2f%%", it) } ?: "نامشخص"
         val details = TextView(this).apply {
-            text = "شبکه: Solana  •  DEX: \${pool.dex}\nقیمت: \${pool.priceUsd?.let { formatUsd(it) } ?: "نامشخص"}\nتغییر قیمت ۱ساعته: $priceChange\nکامل بودن داده‌ها: \${scored.completeness}%\nآدرس توکن: \${pool.tokenAddress}"
+            text = "شبکه: Solana  •  DEX: ${pool.dex}\nقیمت: ${pool.priceUsd?.let { formatUsd(it) } ?: "نامشخص"}\nتغییر قیمت ۱ساعته: $priceChange\nکامل بودن داده‌ها: ${scored.completeness}%\nآدرس توکن: ${pool.tokenAddress}"
             setTextColor(Color.rgb(220, 225, 232))
             textSize = 11f
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -1458,7 +1461,7 @@ class MainActivity : AppCompatActivity() {
         val lastSuccess = getSharedPreferences("dex_gem_market_state", MODE_PRIVATE)
             .getLong("last_success_at", 0L)
         val state = MarketDataFreshness.classify(lastSuccess, System.currentTimeMillis())
-        return "تازگی آخرین داده موفق: \${state.label}"
+        return "تازگی آخرین داده موفق: ${state.label}"
     }
 
     private fun renderSavedMarketFreshness() {
