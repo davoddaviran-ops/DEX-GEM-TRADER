@@ -54,6 +54,7 @@ import com.memecoinhunter.app.data.MarketAlertScopeFilter
 import com.memecoinhunter.app.data.PositionMath
 import com.memecoinhunter.app.data.DailyReport
 import com.memecoinhunter.app.data.DailyReportArchive
+import com.memecoinhunter.app.data.DailyReportInsights
 import com.memecoinhunter.app.data.MarketDataFreshness
 import com.memecoinhunter.app.data.WatchlistCsvExport
 import com.memecoinhunter.app.data.WatchlistExportEntry
@@ -2573,6 +2574,15 @@ class MainActivity : AppCompatActivity() {
                 val reports = loadDailyReports()
                 val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 val todayReport = reports.firstOrNull { it.date == today }
+                val weekSummary = DailyReportInsights.summarize(reports)
+                addToolCard(
+                    "خلاصه عملکرد ۷ روز اخیر",
+                    "روزهای دارای اسکن: ${weekSummary.activeDays} از ۷\n" +
+                        "مجموع اسکن‌های موفق: ${weekSummary.totalScans}\n" +
+                        "مجموع هشدارهای ثبت‌شده: ${weekSummary.totalAlerts}\n" +
+                        "نسبت نامزدهای امتیازدار به استخرهای ثبت‌شده: ${weekSummary.scoredRatePercent}٪\n" +
+                        "آخرین روز ثبت‌شده: ${weekSummary.latestDate ?: "هنوز ثبت نشده"}"
+                )
                 addToolCard(
                     "گزارش امروز  •  ${todayReport?.date ?: today}",
                     "آخرین اسکن: ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())}\\n" +
