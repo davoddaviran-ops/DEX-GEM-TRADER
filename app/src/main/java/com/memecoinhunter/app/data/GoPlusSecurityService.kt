@@ -120,19 +120,21 @@ internal fun parseGoPlusAssessment(
     }
 
     fun containsMaliciousAddress(value: Any?): Boolean = when (value) {
-        is JSONObject -> hasMaliciousFlag(value.opt("malicious_address"))
+        is JSONObject -> {
+            hasMaliciousFlag(value.opt("malicious_address")) ||
+                value.keys().asSequence().any { key ->
+                    containsMaliciousAddress(value.opt(key))
+                }
+        }
         is org.json.JSONArray -> (0 until value.length()).any { index ->
             containsMaliciousAddress(value.opt(index))
         }
         else -> false
     }
 
-    val maliciousAddressDetected = listOf(
-        token.opt("creator"),
-        token.optJSONObject("mintable")?.opt("authority"),
-        token.optJSONObject("metadata_mutable")?.opt("metadata_upgrade_authority"),
-        token.opt("transfer_hook")
-    ).any(::containsMaliciousAddress)
+    // Traverse the complete provider object so newly added authority fields are
+    // screened automatically instead of relying on a fixed list of known paths.
+    val maliciousAddressDetected = containsMaliciousAddress(token)
 
     val diagnosticFields = token.keys().asSequence().toList().sorted().map { key ->
         val value = token.opt(key)
