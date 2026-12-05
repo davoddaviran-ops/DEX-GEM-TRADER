@@ -104,4 +104,17 @@ class MarketSourceMergerTest {
             )
         )
     }
+    @Test
+    fun failureDetailsRemoveControlCharactersAndAreLengthLimited() {
+        val noisyFailure = "line1\r\nline2\t" + "x".repeat(300)
+        val result = MarketSourceMerger.merge(
+            listOf(MarketSourceBatch("Source", emptyList(), noisyFailure))
+        )
+
+        val detail = result.failedSources.single().substringAfter("Source: ")
+        assertEquals(240, detail.length)
+        assertTrue(detail.startsWith("line1 line2 "))
+        assertTrue(detail.none { it == '\r' || it == '\n' || it == '\t' })
+    }
+
 }
