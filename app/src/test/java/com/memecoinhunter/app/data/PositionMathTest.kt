@@ -69,6 +69,24 @@ class PositionMathTest {
     }
 
     @Test
+    fun fourPartialClosesNeverExceedOriginalPosition() {
+        val original = 3.75
+        var remaining = original
+        var totalClosed = 0.0
+
+        repeat(4) {
+            val close = PositionMath.partialCloseQuantity(original, remaining, 25)
+            assertTrue(close != null && close.isFinite() && close > 0.0)
+            remaining -= close!!
+            totalClosed += close
+        }
+
+        assertEquals(original, totalClosed, 0.0000001)
+        assertEquals(0.0, remaining, 0.0000001)
+        assertNull(PositionMath.partialCloseQuantity(original, remaining, 25))
+    }
+
+    @Test
     fun calculatesRiskRewardRatio() {
         assertEquals(2.0, PositionMath.riskRewardRatio(10.0, 9.0, 12.0)!!, 0.0000001)
         assertNull(PositionMath.riskRewardRatio(10.0, 10.0, 12.0))
