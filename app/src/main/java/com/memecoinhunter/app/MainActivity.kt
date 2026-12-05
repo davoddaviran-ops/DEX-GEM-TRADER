@@ -42,6 +42,8 @@ import com.memecoinhunter.app.data.MarketSortOrder
 import com.memecoinhunter.app.data.MarketPoolFilter
 import com.memecoinhunter.app.data.MarketSnapshot
 import com.memecoinhunter.app.data.MarketAlert
+import com.memecoinhunter.app.data.MarketSourceBatch
+import com.memecoinhunter.app.data.MarketSourceMerger
 import com.memecoinhunter.app.data.MarketAlertEngine
 import com.memecoinhunter.app.data.MarketAlertType
 import com.memecoinhunter.app.data.MarketAlertTypeFilter
