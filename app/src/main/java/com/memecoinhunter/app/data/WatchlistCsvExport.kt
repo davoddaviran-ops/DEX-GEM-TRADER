@@ -3,7 +3,11 @@ package com.memecoinhunter.app.data
 data class WatchlistExportEntry(
     val address: String,
     val name: String,
-    val symbol: String
+    val symbol: String,
+    val score: Int? = null,
+    val priceUsd: Double? = null,
+    val liquidityUsd: Double? = null,
+    val volume1hUsd: Double? = null
 )
 
 /** Builds spreadsheet-safe CSV without executing formulas from token metadata. */
@@ -15,17 +19,28 @@ object WatchlistCsvExport {
             .sortedBy { it.address }
         return buildString {
             append('\uFEFF')
-            appendLine("name,symbol,token_address")
+            appendLine("name,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd")
             rows.forEach { entry ->
                 append(csvCell(entry.name))
                 append(',')
                 append(csvCell(entry.symbol))
                 append(',')
                 append(csvCell(entry.address))
+                append(',')
+                append(csvCell(entry.score?.takeIf { it in 0..100 }?.toString().orEmpty()))
+                append(',')
+                append(csvCell(entry.priceUsd.csvNumber()))
+                append(',')
+                append(csvCell(entry.liquidityUsd.csvNumber()))
+                append(',')
+                append(csvCell(entry.volume1hUsd.csvNumber()))
                 appendLine()
             }
         }
     }
+
+    private fun Double?.csvNumber(): String =
+        this?.takeIf { it.isFinite() && it >= 0.0 }?.toString().orEmpty()
 
     private fun csvCell(raw: String): String {
         val value = raw.replace("\r", " ").replace("\n", " ").trim()
