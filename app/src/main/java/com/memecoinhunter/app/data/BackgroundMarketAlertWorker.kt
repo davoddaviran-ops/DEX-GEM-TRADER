@@ -134,10 +134,25 @@ class BackgroundMarketAlertWorker(
             val enabledTypes = prefs.getStringSet("enabled_alert_types", null)
                 ?.mapNotNull { value -> runCatching { MarketAlertType.valueOf(value) }.getOrNull() }
                 ?.toSet() ?: MarketAlertType.values().toSet()
-            val alerts = MarketAlertTypeFilter.filter(
+            val typeFiltered = MarketAlertTypeFilter.filter(
                 MarketAlertScopeFilter.filter(evaluated, watched, watchlistOnly),
                 enabledTypes
             )
+            val now = System.currentTimeMillis()
+            val sentAt = prefs.all.entries
+                .filter { it.key.startsWith("alert_sent:") }
+                .mapNotNull { (key, value) ->
+                    (value as? Long)?.let { key.removePrefix("alert_sent:") to it }
+                }.toMap()
+            val alerts = MarketAlertCooldownFilter.filter(typeFiltered, sentAt, now)
+            val alertPrefs = prefs.edit()
+            // Keep persisted cooldown state bounded; discard entries older than 7 days.
+            sentAt.filterValues { it > 0L && now >= it && now - it <= 7 * 24 * 60 * 60_000L }
+                .forEach { (key, timestamp) -> alertPrefs.putLong("alert_sent:$key", timestamp) }
+            alerts.forEach { alert ->
+                alertPrefs.putLong("alert_sent:${MarketAlertCooldownFilter.key(alert)}", now)
+            }
+            alertPrefs.apply()
 
             saveSnapshots(prefs, MarketAlertEngine.snapshot(scored))
             if (alerts.isNotEmpty()) {
