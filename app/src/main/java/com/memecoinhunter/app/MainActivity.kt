@@ -1872,7 +1872,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         addToolCard("DEX GEM  /  مدیریت پوزیشن",
-            "SOLANA SPOT TRACKER  •  OPEN ${openItems.size}  •  CLOSED ${closedItems.size}\\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}\\nسود/زیان بازِ قابل محاسبه: ${formatUsd(livePnlValues.sum())}")
+            "SOLANA SPOT TRACKER  •  OPEN ${openItems.size}  •  CLOSED ${closedItems.size}\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}\nسود/زیان بازِ قابل محاسبه: ${formatUsd(livePnlValues.sum())}")
         addToolCard("حالت شبیه‌سازی امن",
             "این صفحه دفتر ثبت و پایش پوزیشن است. قیمت زنده فقط در صورت وجود داده معتبر از آخرین اسکن نمایش داده می‌شود. هیچ سفارش، امضا یا تراکنش آن‌چین اجرا نمی‌شود.",
             Color.rgb(244, 202, 111))
@@ -1897,12 +1897,12 @@ class MainActivity : AppCompatActivity() {
                 closeSimulatedPosition(record.optString("id"))
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
         }
-        addToolCard("خلاصه عملکرد", "پوزیشن‌های بسته: ${closedItems.size}\\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}")
+        addToolCard("خلاصه عملکرد", "پوزیشن‌های بسته: ${closedItems.size}\nسود/زیان تحقق‌یافته: ${formatUsd(realizedTotal)}")
         if (closedItems.isEmpty()) addToolCard("تاریخچه خالی است", "پس از بستن دستی یک پوزیشن آزمایشی، نتیجه اینجا ثبت می‌شود.")
         closedItems.forEach { record ->
             val pnl = record.optDouble("realizedPnl", 0.0)
             addToolCard("${record.optString("symbol")}  •  ${record.optString("tokenName")}",
-                "ورود: ${formatUsd(record.optDouble("entryPrice"))}\\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\\nنتیجه: ${formatUsd(pnl)}\\nوضعیت: بسته‌شده آزمایشی",
+                "ورود: ${formatUsd(record.optDouble("entryPrice"))}\nخروج: ${formatUsd(record.optDouble("exitPrice"))}\nنتیجه: ${formatUsd(pnl)}\nوضعیت: بسته‌شده آزمایشی",
                 if (pnl >= 0.0) Color.rgb(90, 224, 178) else Color.rgb(255, 112, 145))
         }
     }
