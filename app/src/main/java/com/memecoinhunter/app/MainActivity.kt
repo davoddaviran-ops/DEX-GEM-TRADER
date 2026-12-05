@@ -1682,7 +1682,12 @@ class MainActivity : AppCompatActivity() {
         val lastSuccess = getSharedPreferences("dex_gem_market_state", MODE_PRIVATE)
             .getLong("last_success_at", 0L)
         val state = MarketDataFreshness.classify(lastSuccess, System.currentTimeMillis())
-        return "تازگی آخرین داده موفق: ${state.label}"
+        val receivedAt = if (lastSuccess > 0L) {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(lastSuccess))
+        } else {
+            "ثبت نشده"
+        }
+        return "تازگی آخرین داده موفق: ${state.label}\nزمان آخرین دریافت موفق: $receivedAt"
     }
 
     private fun renderSavedMarketFreshness() {
@@ -1805,6 +1810,11 @@ class MainActivity : AppCompatActivity() {
                     scoredPools.forEach { addLivePoolCard(it) }
                     poolView?.text = pools.size.toString()
                     statusView?.text = "● اتصال زنده بازار برقرار است"
+                    val successfulAt = System.currentTimeMillis()
+                    getSharedPreferences("dex_gem_market_state", MODE_PRIVATE).edit()
+                        .putLong("last_success_at", successfulAt)
+                        .apply()
+                    val freshnessLabel = MarketDataFreshness.classify(successfulAt, successfulAt).label
                     persistAndRenderAlerts(marketAlerts)
                     updateHomeDashboard(scoredPools, marketAlerts)
                     renderSimpleDashboard()
@@ -1814,16 +1824,11 @@ class MainActivity : AppCompatActivity() {
                         pools.size + " استخر یکتا؛ GeckoTerminal: " + geckoPoolCount +
                         "؛ DEX Screener: " + dexScreenerPoolCount +
                         "؛ منابع پاسخ‌داده: " + successfulSources.size
-                    val successfulAt = System.currentTimeMillis()
-                    getSharedPreferences("dex_gem_market_state", MODE_PRIVATE).edit()
-                        .putLong("last_success_at", successfulAt)
-                        .apply()
-                    val freshnessLabel = MarketDataFreshness.classify(successfulAt, successfulAt).label
                     marketMetaView?.text =
                         "تازگی داده: $freshnessLabel\n" +
                         "منابع پاسخ‌داده: " +
                         (if (successfulSources.isEmpty()) "هیچ‌کدام" else successfulSources.joinToString("، ")) +
-                        "\\nتعداد دریافتی: GeckoTerminal=$geckoPoolCount | DEX Screener=$dexScreenerPoolCount" +
+                        "\nتعداد دریافتی: GeckoTerminal=$geckoPoolCount | DEX Screener=$dexScreenerPoolCount" +
                         "\nمنابع ناموفق: " +
                         (if (failedSources.isEmpty()) "هیچ‌کدام" else failedSources.joinToString(" | ")) +
                         "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
@@ -2046,8 +2051,11 @@ class MainActivity : AppCompatActivity() {
             watchedTokens.isEmpty() ->
                 "برای فعال شدن رادار، ابتدا چند توکن را از صفحه بازار ذخیره کن."
             latestScoredPools.isEmpty() ->
-                "هنوز داده‌ای از بازار دریافت نشده است؛ پس از اسکن موفق، وضعیت آدرس‌های ذخیره‌شده با آخرین داده دریافتی مقایسه می‌شود."
+                "هنوز داده‌ای از بازار در نشست فعلی دریافت نشده است.\n" + savedMarketFreshnessText() +
+                    "\nپس از اسکن موفق، وضعیت آدرس‌های ذخیره‌شده با داده تازه مقایسه می‌شود."
             else -> buildString {
+                append(savedMarketFreshnessText())
+                append("\n")
                 append("آدرس‌های واچ‌لیست: ${watchedTokens.size}\n")
                 append("توکن‌های پیدا‌شده در فهرست آخرین دریافت: ${watchlistPools.size}\n")
                 append("دارای امتیاز قابل محاسبه: ${scoredWatchlistPools.size}\n")
