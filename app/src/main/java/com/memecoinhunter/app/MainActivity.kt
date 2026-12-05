@@ -55,6 +55,7 @@ import com.memecoinhunter.app.data.PositionMath
 import com.memecoinhunter.app.data.DailyReport
 import com.memecoinhunter.app.data.DailyReportArchive
 import com.memecoinhunter.app.data.DailyReportInsights
+import com.memecoinhunter.app.data.DailyReportDay
 import com.memecoinhunter.app.data.MarketDataFreshness
 import com.memecoinhunter.app.data.WatchlistCsvExport
 import com.memecoinhunter.app.data.WatchlistExportEntry
@@ -1940,6 +1941,66 @@ class MainActivity : AppCompatActivity() {
         root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
+    private fun addDailyTrendChart(root: LinearLayout, days: List<DailyReportDay>) {
+        val maxValue = (days.maxOfOrNull { maxOf(it.scans, it.alerts) } ?: 0).coerceAtLeast(1)
+        val card = MaterialCardView(this).apply {
+            radius = dp(15).toFloat()
+            cardElevation = dp(1).toFloat()
+            setCardBackgroundColor(Color.rgb(17, 27, 41))
+            strokeWidth = dp(1)
+            strokeColor = Color.rgb(43, 59, 77)
+            setContentPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        content.addView(dashboardText("نمودار هفتگی اسکن و هشدار", 14f, Color.rgb(214, 173, 85), true))
+        content.addView(dashboardText("اسکن موفق  •  هشدار ثبت‌شده", 10f, Color.rgb(146, 156, 169)))
+        val chart = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.BOTTOM
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        days.forEach { day ->
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+            }
+            val bars = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+            }
+            fun bar(value: Int, color: Int): View = View(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = dp(4).toFloat()
+                }
+                val ratio = value.coerceAtLeast(0).toFloat() / maxValue.toFloat()
+                val height = if (value <= 0) dp(2) else (dp(62) * ratio).toInt().coerceAtLeast(dp(4))
+                layoutParams = LinearLayout.LayoutParams(dp(7), height).apply {
+                    marginStart = dp(2)
+                    marginEnd = dp(2)
+                }
+                contentDescription = value.toString()
+            }
+            bars.addView(bar(day.scans, Color.rgb(214, 173, 85)))
+            bars.addView(bar(day.alerts, Color.rgb(93, 164, 220)))
+            column.addView(bars)
+            val dayLabel = runCatching {
+                val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day.date)
+                if (parsed == null) day.date.takeLast(2)
+                else SimpleDateFormat("EEE", Locale("fa")).format(parsed)
+            }.getOrDefault(day.date.takeLast(2))
+            column.addView(dashboardText(dayLabel, 9f, Color.rgb(170, 181, 194)))
+            chart.addView(column, LinearLayout.LayoutParams(0, dp(86), 1f))
+        }
+        content.addView(chart, LinearLayout.LayoutParams(-1, dp(94)))
+        card.addView(content)
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+    }
+
     private fun renderSimpleDashboard() {
         val page = findViewById<android.widget.ScrollView>(R.id.page_home) ?: return
         val root = page.getChildAt(0) as? LinearLayout ?: return
@@ -2586,6 +2647,7 @@ class MainActivity : AppCompatActivity() {
                         weekSummary.dailyBreakdown.joinToString("\n") { "${it.date}: ${it.scans} / ${it.alerts}" } +
                         "\nآخرین روز دارای گزارش: ${weekSummary.latestDate ?: "هنوز ثبت نشده"}"
                 )
+                addDailyTrendChart(root, weekSummary.dailyBreakdown)
                 addToolCard(
                     "گزارش امروز  •  ${todayReport?.date ?: today}",
                     "آخرین اسکن: ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())}\\n" +
