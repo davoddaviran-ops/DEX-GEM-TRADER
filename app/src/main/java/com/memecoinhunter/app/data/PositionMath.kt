@@ -24,12 +24,16 @@ object PositionMath {
         ) return null
 
         val risk = entryPrice - stopLoss
-        return (1..4).map { level ->
+        if (!risk.isFinite() || risk <= 0.0) return null
+        val ladder = (1..4).map { level ->
             TakeProfitLevel(
                 index = level,
                 price = entryPrice + risk * level,
                 closePercent = 25
             )
+        }
+        return ladder.takeIf { levels ->
+            levels.all { it.price.isFinite() && it.price > entryPrice }
         }
     }
     fun partialCloseQuantity(
@@ -41,7 +45,9 @@ object PositionMath {
             originalQuantity <= 0.0 || remainingQuantity <= 0.0 ||
             remainingQuantity > originalQuantity || closePercent !in 1..100
         ) return null
-        return (originalQuantity * closePercent / 100.0).coerceAtMost(remainingQuantity)
+        val requestedClose = originalQuantity * (closePercent / 100.0)
+        if (!requestedClose.isFinite() || requestedClose <= 0.0) return null
+        return requestedClose.coerceAtMost(remainingQuantity).takeIf { it.isFinite() && it > 0.0 }
     }
 
     fun isValidLongPlan(
@@ -65,14 +71,14 @@ object PositionMath {
             !quantity.isFinite() || entryPrice <= 0.0 ||
             currentPrice <= 0.0 || quantity <= 0.0
         ) return null
-        return (currentPrice - entryPrice) * quantity
+        return ((currentPrice - entryPrice) * quantity).takeIf { it.isFinite() }
     }
 
     fun calculatePnlPercent(entryPrice: Double, currentPrice: Double): Double? {
         if (!entryPrice.isFinite() || !currentPrice.isFinite() ||
             entryPrice <= 0.0 || currentPrice <= 0.0
         ) return null
-        return ((currentPrice - entryPrice) / entryPrice) * 100.0
+        return (((currentPrice - entryPrice) / entryPrice) * 100.0).takeIf { it.isFinite() }
     }
 
     fun riskRewardRatio(
@@ -84,6 +90,6 @@ object PositionMath {
             !takeProfit.isFinite() || stopLoss <= 0.0 ||
             stopLoss >= entryPrice || takeProfit <= entryPrice
         ) return null
-        return (takeProfit - entryPrice) / (entryPrice - stopLoss)
+        return ((takeProfit - entryPrice) / (entryPrice - stopLoss)).takeIf { it.isFinite() && it > 0.0 }
     }
 }
