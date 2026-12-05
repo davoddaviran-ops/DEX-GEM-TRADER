@@ -146,9 +146,12 @@ class BackgroundMarketAlertWorker(
                 }.toMap()
             val alerts = MarketAlertCooldownFilter.filter(typeFiltered, sentAt, now)
             val alertPrefs = prefs.edit()
-            // Keep persisted cooldown state bounded; discard entries older than 7 days.
-            sentAt.filterValues { it > 0L && now >= it && now - it <= 7 * 24 * 60 * 60_000L }
-                .forEach { (key, timestamp) -> alertPrefs.putLong("alert_sent:$key", timestamp) }
+            // Keep persisted cooldown state bounded; discard invalid or >7-day-old entries.
+            sentAt.forEach { (key, timestamp) ->
+                if (timestamp <= 0L || (now >= timestamp && now - timestamp > 7 * 24 * 60 * 60_000L)) {
+                    alertPrefs.remove("alert_sent:$key")
+                }
+            }
             alerts.forEach { alert ->
                 alertPrefs.putLong("alert_sent:${MarketAlertCooldownFilter.key(alert)}", now)
             }
