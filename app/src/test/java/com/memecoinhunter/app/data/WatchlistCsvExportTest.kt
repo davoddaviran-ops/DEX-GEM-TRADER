@@ -12,9 +12,46 @@ class WatchlistCsvExportTest {
                 WatchlistExportEntry("A", "Duplicate", "DUP")
             )
         )
-        assertTrue(csv.startsWith("\uFEFFname,symbol,token_address"))
+        assertTrue(csv.startsWith("\uFEFFname,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd"))
         assertTrue(csv.indexOf("\"Alpha\"") < csv.indexOf("\"Beta\""))
         assertTrue(!csv.contains("Duplicate"))
+    }
+
+    @Test fun exportsAvailableMarketSnapshotValues() {
+        val csv = WatchlistCsvExport.build(
+            listOf(
+                WatchlistExportEntry(
+                    address = "A",
+                    name = "Alpha",
+                    symbol = "ALP",
+                    score = 82,
+                    priceUsd = 0.0000123,
+                    liquidityUsd = 15000.0,
+                    volume1hUsd = 4200.5
+                )
+            )
+        )
+        assertTrue(csv.contains("\"82\""))
+        assertTrue(csv.contains("\"1.23E-5\""))
+        assertTrue(csv.contains("\"15000.0\""))
+        assertTrue(csv.contains("\"4200.5\""))
+    }
+
+    @Test fun missingOrInvalidMarketValuesRemainBlank() {
+        val csv = WatchlistCsvExport.build(
+            listOf(
+                WatchlistExportEntry(
+                    address = "A",
+                    name = "Alpha",
+                    symbol = "ALP",
+                    score = 101,
+                    priceUsd = Double.NaN,
+                    liquidityUsd = -1.0,
+                    volume1hUsd = null
+                )
+            )
+        )
+        assertTrue(csv.endsWith("\"Alpha\",\"ALP\",\"A\",\"\",\"\",\"\",\"\"\n"))
     }
 
     @Test fun quotesCommasAndEscapesQuotes() {

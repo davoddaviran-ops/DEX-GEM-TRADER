@@ -453,13 +453,18 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val rows = watchedTokens.sorted().map { address ->
-            val pool = latestScoredPools.firstOrNull {
+            val scored = latestScoredPools.firstOrNull {
                 it.pool.tokenAddress.equals(address, ignoreCase = true)
-            }?.pool
+            }
+            val pool = scored?.pool
             WatchlistExportEntry(
                 address = address,
                 name = pool?.name ?: "Unknown",
-                symbol = pool?.symbol ?: ""
+                symbol = pool?.symbol ?: "",
+                score = scored?.score,
+                priceUsd = pool?.priceUsd,
+                liquidityUsd = pool?.liquidityUsd,
+                volume1hUsd = pool?.volume1hUsd
             )
         }
         val csv = WatchlistCsvExport.build(rows)
