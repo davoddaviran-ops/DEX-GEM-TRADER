@@ -42,7 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="AUTONOMOUS SOLANA AGENT"
+                android:text="SOLANA MARKET SCANNER"
                 android:textColor="#B8B3A7"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -53,7 +53,8 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="#292316"
-            android:text="AI AGENT  /  2.23"
+            android:id="@+id/app_version_badge"
+            android:text="SCANNER  /  v2.29"
             android:textColor="#D6AD55"
             android:textSize="11sp"
             android:textStyle="bold" />
