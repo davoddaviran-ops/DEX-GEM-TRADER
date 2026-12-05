@@ -1792,6 +1792,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val completed = record.optJSONArray("completedTakeProfits") ?: JSONArray()
+        if (levelIndex != completed.length() + 1) {
+            android.widget.Toast.makeText(this, "ابتدا باید هدف بعدی را به‌ترتیب ثبت کنی.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if ((0 until completed.length()).any { completed.optInt(it) == levelIndex }) {
             android.widget.Toast.makeText(this, "این سطح قبلاً در دفتر آزمایشی ثبت شده است.", android.widget.Toast.LENGTH_SHORT).show()
             return
@@ -1813,6 +1817,7 @@ class MainActivity : AppCompatActivity() {
                     .firstOrNull { it.optString("id") == positionId && it.optString("status") == "OPEN" }
                     ?: return@setPositiveButton
                 val latestCompleted = latestRecord.optJSONArray("completedTakeProfits") ?: JSONArray()
+                if (levelIndex != latestCompleted.length() + 1) return@setPositiveButton
                 if ((0 until latestCompleted.length()).any { latestCompleted.optInt(it) == levelIndex }) return@setPositiveButton
                 val latestOriginal = latestRecord.optDouble("quantity")
                 val latestRemaining = latestRecord.optDouble("remainingQuantity", latestOriginal)
@@ -1966,9 +1971,9 @@ class MainActivity : AppCompatActivity() {
             addPositionVisualCard(record, currentPrice, pnl, pnlPercent, rr, level)
             val ladder = PositionMath.buildTakeProfitLadder(entryPrice, record.optDouble("stopLoss"))
             val completed = record.optJSONArray("completedTakeProfits") ?: JSONArray()
+            val nextTakeProfitIndex = completed.length() + 1
             ladder?.forEach { tp ->
-                val alreadyRecorded = (0 until completed.length()).any { completed.optInt(it) == tp.index }
-                if (!alreadyRecorded && currentPrice != null && currentPrice >= tp.price) {
+                if (tp.index == nextTakeProfitIndex && currentPrice != null && currentPrice >= tp.price) {
                     root.addView(positionActionButton("ثبت خروج آزمایشی ۲۵٪ — TP${tp.index}") {
                         recordSimulatedTakeProfit(record.optString("id"), tp.index, tp.price)
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
