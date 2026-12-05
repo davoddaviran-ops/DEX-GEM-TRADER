@@ -36,6 +36,36 @@ class MarketIntelligenceTest {
     }
 
     @Test
+    fun persistedSnapshotsRejectMalformedAndOutOfRangeValues() {
+        val mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        val raw = """
+            [
+              {"token":"$mint","name":" Valid Token ","score":85,"liquidity":"25000","volume":12000,"change":-12.5},
+              {"token":"not-a-solana-address","name":"Fake","score":99,"liquidity":50000},
+              {"token":"So11111111111111111111111111111111111111112","name":"Bad values","score":999,"liquidity":-5,"volume":"NaN","change":true}
+            ]
+        """.trimIndent()
+        val parsed = parseMarketSnapshots(raw)
+        assertEquals(2, parsed.size)
+        val valid = parsed.getValue(mint)
+        assertEquals("Valid Token", valid.name)
+        assertEquals(85, valid.score)
+        assertEquals(25_000.0, valid.liquidityUsd!!, 0.0001)
+        assertEquals(-12.5, valid.priceChange1h!!, 0.0001)
+        val partial = parsed.getValue("So11111111111111111111111111111111111111112")
+        assertNull(partial.score)
+        assertNull(partial.liquidityUsd)
+        assertNull(partial.volume1hUsd)
+        assertNull(partial.priceChange1h)
+    }
+
+    @Test
+    fun malformedSnapshotJsonProducesNoAlertsBaseline() {
+        assertTrue(parseMarketSnapshots("{broken").isEmpty())
+        assertTrue(parseMarketSnapshots(null).isEmpty())
+    }
+
+    @Test
     fun filtersByScoreLiquidityVolumeAndAge() {
         val good = scored("GOOD", score = 80, liquidity = 30_000.0, volume = 20_000.0)
         val weak = scored("WEAK", score = 30, liquidity = 2_000.0, volume = 500.0)
