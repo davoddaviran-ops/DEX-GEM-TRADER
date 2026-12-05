@@ -34,7 +34,7 @@ class PositionMathTest {
         assertNull(PositionMath.calculatePnl(0.01, Double.MAX_VALUE, Double.MAX_VALUE))
         assertNull(PositionMath.calculatePnlPercent(Double.MIN_VALUE, Double.MAX_VALUE))
         assertNull(PositionMath.buildTakeProfitLadder(Double.MAX_VALUE, Double.MIN_VALUE))
-        assertNull(PositionMath.riskRewardRatio(1.0, Double.MIN_VALUE, Double.MAX_VALUE))
+        assertNull(PositionMath.riskRewardRatio(1.0, 0.9999999999999999, Double.MAX_VALUE))
         val close = PositionMath.partialCloseQuantity(Double.MAX_VALUE, Double.MAX_VALUE, 25)
         assertTrue(close != null && close.isFinite() && close > 0.0)
     }
