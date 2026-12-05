@@ -161,27 +161,7 @@ class BackgroundMarketAlertWorker(
         if (savedAt <= 0L || System.currentTimeMillis() - savedAt > SNAPSHOT_MAX_AGE_MS) {
             return emptyMap()
         }
-        val raw = prefs.getString("snapshots", null) ?: return emptyMap()
-        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
-        val result = mutableMapOf<String, MarketSnapshot>()
-        for (index in 0 until array.length()) {
-            val item = array.optJSONObject(index) ?: continue
-            val token = item.optString("token")
-            if (token.isBlank()) continue
-            fun number(key: String): Double? =
-                if (!item.has(key) || item.isNull(key)) null
-                else item.optDouble(key).takeIf { it.isFinite() }
-            val score = if (!item.has("score") || item.isNull("score")) null else item.optInt("score")
-            result[token] = MarketSnapshot(
-                tokenAddress = token,
-                name = item.optString("name", "Unknown"),
-                score = score,
-                liquidityUsd = number("liquidity"),
-                volume1hUsd = number("volume"),
-                priceChange1h = number("change")
-            )
-        }
-        return result
+        return parseMarketSnapshots(prefs.getString("snapshots", null))
     }
 
     private fun saveSnapshots(
