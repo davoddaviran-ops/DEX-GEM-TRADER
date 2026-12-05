@@ -12,7 +12,7 @@ class WatchlistCsvExportTest {
                 WatchlistExportEntry("A", "Duplicate", "DUP")
             )
         )
-        assertTrue(csv.startsWith("\uFEFFname,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd"))
+        assertTrue(csv.startsWith("\uFEFFname,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd,price_change_1h_percent"))
         assertTrue(csv.indexOf("\"Alpha\"") < csv.indexOf("\"Beta\""))
         assertTrue(!csv.contains("Duplicate"))
     }
@@ -27,7 +27,8 @@ class WatchlistCsvExportTest {
                     score = 82,
                     priceUsd = 0.0000123,
                     liquidityUsd = 15000.0,
-                    volume1hUsd = 4200.5
+                    volume1hUsd = 4200.5,
+                    priceChange1hPercent = -12.75
                 )
             )
         )
@@ -35,6 +36,7 @@ class WatchlistCsvExportTest {
         assertTrue(csv.contains("\"0.0000123\""))
         assertTrue(csv.contains("\"15000\""))
         assertTrue(csv.contains("\"4200.5\""))
+        assertTrue(csv.contains("\"-12.75\""))
     }
 
     @Test fun missingOrInvalidMarketValuesRemainBlank() {
@@ -51,7 +53,7 @@ class WatchlistCsvExportTest {
                 )
             )
         )
-        assertTrue(csv.endsWith("\"Alpha\",\"ALP\",\"A\",\"\",\"\",\"\",\"\"\n"))
+        assertTrue(csv.endsWith("\"Alpha\",\"ALP\",\"A\",\"\",\"\",\"\",\"\",\"\"\n"))
     }
 
     @Test fun quotesCommasAndEscapesQuotes() {
