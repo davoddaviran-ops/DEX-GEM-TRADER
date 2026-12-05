@@ -147,6 +147,50 @@ class MarketIntelligenceTest {
     }
 
     @Test
+    fun alertCooldownSuppressesSameTokenAndTypeUntilSixHoursPass() {
+        val alert = MarketAlert(
+            tokenAddress = "mint_TOKEN",
+            tokenName = "TOKEN",
+            type = MarketAlertType.VOLUME_SURGE,
+            title = "رشد حجم",
+            detail = "test"
+        )
+        val key = MarketAlertCooldownFilter.key(alert)
+        val sentAt = 1_000_000L
+        assertTrue(MarketAlertCooldownFilter.filter(
+            listOf(alert), mapOf(key to sentAt), sentAt + 5 * 60 * 60_000L
+        ).isEmpty())
+        assertEquals(listOf(alert), MarketAlertCooldownFilter.filter(
+            listOf(alert), mapOf(key to sentAt), sentAt + 6 * 60 * 60_000L
+        ))
+    }
+
+    @Test
+    fun alertCooldownDoesNotSuppressDifferentCategoryOrToken() {
+        val volume = MarketAlert("mint_A", "A", MarketAlertType.VOLUME_SURGE, "volume", "test")
+        val drop = MarketAlert("mint_A", "A", MarketAlertType.PRICE_DRAWDOWN, "drop", "test")
+        val otherToken = MarketAlert("mint_B", "B", MarketAlertType.VOLUME_SURGE, "volume", "test")
+        val sentAt = 2_000_000L
+        val filtered = MarketAlertCooldownFilter.filter(
+            listOf(volume, drop, otherToken),
+            mapOf(MarketAlertCooldownFilter.key(volume) to sentAt),
+            sentAt + 60_000L
+        )
+        assertEquals(listOf(drop, otherToken), filtered)
+    }
+
+    @Test
+    fun futureCooldownTimestampFailsClosed() {
+        val alert = MarketAlert("mint_A", "A", MarketAlertType.SCORE_CHANGE, "score", "test")
+        val now = 1_000_000L
+        assertTrue(MarketAlertCooldownFilter.filter(
+            listOf(alert),
+            mapOf(MarketAlertCooldownFilter.key(alert) to now + 60_000L),
+            now
+        ).isEmpty())
+    }
+
+    @Test
     fun firstSnapshotDoesNotGenerateAlerts() {
         val current = scored("NEW")
         assertTrue(MarketAlertEngine.evaluate(emptyMap(), listOf(current)).isEmpty())
