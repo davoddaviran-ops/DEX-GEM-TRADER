@@ -170,4 +170,28 @@ class DexMomentumScorerTest {
     fun emptyPoolListReturnsEmptyResult() {
         assertTrue(DexMomentumScorer().scoreAll(emptyList()).isEmpty())
     }
+    @Test
+    fun severeDrawdownAtMinusFifteenPercentIsRejected() {
+        val scored = DexMomentumScorer().scoreAll(
+            listOf(pool("SEVERE_DRAWDOWN", change = -15.0))
+        ).single()
+        assertNull(scored.score)
+    }
+
+    @Test
+    fun drawdownJustAboveSevereThresholdRemainsEligible() {
+        val scored = DexMomentumScorer().scoreAll(
+            listOf(pool("NEAR_THRESHOLD", change = -14.9))
+        ).single()
+        assertNotNull(scored.score)
+    }
+
+    @Test
+    fun timestampWithoutUtcZuluSuffixIsRejected() {
+        val scored = DexMomentumScorer().scoreAll(
+            listOf(pool("LOCAL_TIME", createdAt = "2026-12-05T12:00:00+00:00"))
+        ).single()
+        assertNull(scored.score)
+    }
+
 }
