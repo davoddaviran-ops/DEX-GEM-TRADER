@@ -1558,7 +1558,7 @@ class MainActivity : AppCompatActivity() {
         val openItems = items.filter { it.optString("status") == "OPEN" }
         val closedItems = items.filter { it.optString("status") == "CLOSED" }
         val realized = closedItems.sumOf { it.optDouble("realizedPnl", 0.0) }
-        val unrealized = openItems.sumOf { record -> currentPositionPrice(record.optString("tokenAddress"))?.let { price -> PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity")) } ?: 0.0 }
+        val unrealized = openItems.sumOf { record -> currentPositionPrice(record.optString("tokenAddress"))?.let { price -> PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("remainingQuantity", record.optDouble("quantity"))) } ?: 0.0 }
         addDashboardCard(root, "پوزیشن‌های باز: ${openItems.size}", "سود/زیان باز: ${formatUsd(unrealized)}")
         addDashboardCard(root, "توکن‌های ثبت‌شده در تاریخچه: ${closedItems.size}", "این سوابق فعلاً ثبت‌های آزمایشی داخل برنامه هستند؛ نه معاملات آن‌چین.")
         addDashboardCard(root, "سود و ضرر", "تحقق‌یافته: ${formatUsd(realized)}\nبازِ قابل محاسبه: ${formatUsd(unrealized)}\nمجموع قابل محاسبه: ${formatUsd(realized + unrealized)}")
@@ -1959,7 +1959,7 @@ class MainActivity : AppCompatActivity() {
         val realizedTotal = items.sumOf { it.optDouble("realizedPnl", 0.0) }
         val livePnlValues = openItems.mapNotNull { record ->
             currentPositionPrice(record.optString("tokenAddress"))?.let { price ->
-                PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("quantity"))
+                PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("remainingQuantity", record.optDouble("quantity")))
             }
         }
         addToolCard("DEX GEM  /  مدیریت پوزیشن",
