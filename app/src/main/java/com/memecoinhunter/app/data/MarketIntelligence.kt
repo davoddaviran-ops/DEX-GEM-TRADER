@@ -1,5 +1,7 @@
 package com.memecoinhunter.app.data
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -75,6 +77,42 @@ data class MarketSnapshot(
     val volume1hUsd: Double?,
     val priceChange1h: Double?
 )
+
+/**
+ * Parses persisted market snapshots defensively. Corrupt records are skipped rather
+ * than coerced into values that could trigger false market alerts.
+ */
+internal fun parseMarketSnapshots(raw: String?): Map<String, MarketSnapshot> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
+    val snapshots = linkedMapOf<String, MarketSnapshot>()
+    for (index in 0 until minOf(array.length(), 500)) {
+        val item = array.optJSONObject(index) ?: continue
+        val token = item.opt("token") as? String ?: continue
+        if (!isValidSolanaAddress(token)) continue
+
+        val name = (item.opt("name") as? String)
+            ?.trim()
+            ?.take(80)
+            ?.takeIf { it.isNotBlank() } ?: "Unknown"
+        val score = strictJsonNonNegativeInt(item.opt("score"))
+            ?.takeIf { it in 0..100 }
+        fun number(key: String, allowNegative: Boolean = false): Double? {
+            val value = strictJsonDouble(item.opt(key)) ?: return null
+            return value.takeIf { allowNegative || it >= 0.0 }
+        }
+
+        snapshots[token] = MarketSnapshot(
+            tokenAddress = token,
+            name = name,
+            score = score,
+            liquidityUsd = number("liquidity"),
+            volume1hUsd = number("volume"),
+            priceChange1h = number("change", allowNegative = true)
+        )
+    }
+    return snapshots
+}
 
 enum class MarketAlertType {
     VOLUME_SURGE, PRICE_DRAWDOWN, LIQUIDITY_DROP, SCORE_CHANGE
