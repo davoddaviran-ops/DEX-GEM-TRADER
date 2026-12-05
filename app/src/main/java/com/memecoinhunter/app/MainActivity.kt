@@ -170,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
             .getStringSet("tokens", emptySet())
             ?.let { watchedTokens.addAll(it) }
+        restoreMarketFilterPreferences()
         val intelligencePrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
         watchlistAlertsOnly = intelligencePrefs.getBoolean("watchlist_alerts_only", false)
         intelligencePrefs.getStringSet("enabled_alert_types", null)?.let { savedTypes ->
@@ -357,7 +358,24 @@ class MainActivity : AppCompatActivity() {
             tag = "market_filter_controls"
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(4), 0, dp(10))
+            visibility = View.GONE
         }
+        val advancedToggle = TextView(this).apply {
+            tag = "market_filter_toggle"
+            text = "فیلترهای پیشرفته و تنظیم هشدارها  ▾"
+            setTextColor(Color.rgb(214, 173, 85))
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val show = controls.visibility != View.VISIBLE
+                controls.visibility = if (show) View.VISIBLE else View.GONE
+                text = if (show) "بستن فیلترهای پیشرفته  ▴" else "فیلترهای پیشرفته و تنظیم هشدارها  ▾"
+            }
+        }
+        container.addView(advancedToggle, 1)
         val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val thirdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -405,7 +423,7 @@ class MainActivity : AppCompatActivity() {
         controls.addView(secondRow)
         controls.addView(thirdRow)
         controls.addView(fourthRow)
-        container.addView(controls, 1)
+        container.addView(controls, 2)
     }
 
     private fun weightedFilterParams(): LinearLayout.LayoutParams =
@@ -485,12 +503,38 @@ class MainActivity : AppCompatActivity() {
         return values[(index + 1).mod(values.size)]
     }
 
+    private fun restoreMarketFilterPreferences() {
+        val prefs = getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE)
+        marketSortOrder = runCatching {
+            MarketSortOrder.valueOf(prefs.getString("sort_order", MarketSortOrder.SCORE.name) ?: MarketSortOrder.SCORE.name)
+        }.getOrDefault(MarketSortOrder.SCORE)
+        minScoreFilter = prefs.getInt("min_score", -1).takeIf { it in setOf(40, 60, 75) }
+        fun savedDouble(key: String, allowed: Set<Double>): Double? =
+            prefs.getString(key, null)?.toDoubleOrNull()?.takeIf { it.isFinite() && it in allowed }
+        minLiquidityFilter = savedDouble("min_liquidity", setOf(5_000.0, 10_000.0, 25_000.0))
+        minVolumeFilter = savedDouble("min_volume", setOf(1_000.0, 5_000.0, 10_000.0))
+        maxAgeHoursFilter = savedDouble("max_age_hours", setOf(24.0, 72.0, 168.0))
+        watchlistOnly = prefs.getBoolean("watchlist_only", false)
+    }
+
+    private fun persistMarketFilterPreferences() {
+        getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE).edit()
+            .putString("sort_order", marketSortOrder.name)
+            .putInt("min_score", minScoreFilter ?: -1)
+            .putString("min_liquidity", minLiquidityFilter?.toString())
+            .putString("min_volume", minVolumeFilter?.toString())
+            .putString("max_age_hours", maxAgeHoursFilter?.toString())
+            .putBoolean("watchlist_only", watchlistOnly)
+            .apply()
+    }
+
     private fun renderFilteredMarketCards() {
         val container = marketListContainer ?: return
         for (index in container.childCount - 1 downTo 0) {
             val child = container.getChildAt(index)
             if (child.tag != "market_watchlist_filter" &&
-                child.tag != "market_filter_controls"
+                child.tag != "market_filter_controls" &&
+                child.tag != "market_filter_toggle"
             ) {
                 container.removeViewAt(index)
             }
@@ -525,6 +569,7 @@ class MainActivity : AppCompatActivity() {
         applyMarketWatchlistFilter()
         marketStatusView?.text =
             "نمایش ${filtered.size} از ${latestScoredPools.size} استخر؛ فیلترها فقط برای مرتب‌سازی و غربال اولیه‌اند."
+        persistMarketFilterPreferences()
     }
 
     private fun applyMarketWatchlistFilter() {
@@ -532,7 +577,8 @@ class MainActivity : AppCompatActivity() {
         for (index in 0 until container.childCount) {
             val child = container.getChildAt(index)
             if (child.tag == "market_watchlist_filter" ||
-                child.tag == "market_filter_controls"
+                child.tag == "market_filter_controls" ||
+                child.tag == "market_filter_toggle"
             ) continue
             val tokenAddress = child.tag as? String
             child.visibility = if (!watchlistOnly ||
@@ -540,6 +586,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.findViewWithTag<TextView>("market_watchlist_filter")?.text =
             if (watchlistOnly) "★ نمایش واچ‌لیست (${watchedTokens.size})  |  نمایش همه" else "☆ فیلتر واچ‌لیست (${watchedTokens.size})"
+        persistMarketFilterPreferences()
     }
 
     private fun loadMarketSnapshots(): Map<String, MarketSnapshot> {
@@ -1168,16 +1215,14 @@ class MainActivity : AppCompatActivity() {
         container.removeAllViews()
         candidateTierViews.clear()
         scoredPoolsByToken.clear()
+        securityStatusViews.clear()
+        securityRetryViews.clear()
+        securityReportViews.clear()
 
-        val candidates = scoredPools
-            .filter { it.score != null }
-            .take(10)
-
+        val candidates = scoredPools.filter { it.score != null }.take(10)
         lastCandidateCount = candidates.size
         signalsView?.text = candidates.size.toString()
-        signalStatusView?.text =
-            "نامزدهای دارای امتیاز: ${candidates.size} از ${scoredPools.size} استخر"
-
+        signalStatusView?.text = "نامزدهای دارای امتیاز: ${candidates.size} از ${scoredPools.size} استخر"
         homeSignalsPreviewView?.text = if (candidates.isEmpty()) {
             "فعلاً نامزد دارای داده کافی برای امتیازدهی پیدا نشد."
         } else {
@@ -1200,68 +1245,108 @@ class MainActivity : AppCompatActivity() {
             val pool = scored.pool
             val card = MaterialCardView(this).apply {
                 radius = dp(8).toFloat()
-                cardElevation = dp(2).toFloat()
+                cardElevation = dp(1).toFloat()
                 setCardBackgroundColor(Color.rgb(17, 23, 34))
                 useCompatPadding = true
-                setContentPadding(dp(14), dp(14), dp(14), dp(14))
+                setContentPadding(dp(12), dp(11), dp(12), dp(11))
             }
-
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+
+            val summary = TextView(this).apply {
+                val score = scored.score ?: 0
+                val liquidity = pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص"
+                val volume = pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص"
+                text = "${pool.name} (${pool.symbol})\nامتیاز بازار: $score/100  •  نقدینگی: $liquidity\nحجم ۱ساعته: $volume"
+                setTextColor(Color.rgb(245, 242, 234))
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 3
+                setLineSpacing(dp(3).toFloat(), 1f)
+            }
+            content.addView(summary)
+
+            val safetyLabel = TextView(this).apply {
+                text = "امنیت: تأییدنشده  •  خرید مسدود"
+                setTextColor(Color.rgb(255, 190, 90))
+                textSize = 11f
+                setPadding(0, dp(5), 0, dp(2))
+            }
+            content.addView(safetyLabel)
+            addWatchlistControl(pool.tokenAddress, content)
+            scoredPoolsByToken[pool.tokenAddress] = scored
+
+            val expand = TextView(this).apply {
+                text = "نمایش جزئیات بازار و بررسی امنیت  ▾"
+                setTextColor(Color.rgb(214, 173, 85))
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(8), 0, dp(4))
+                isClickable = true
+                isFocusable = true
+            }
+            val detailsPanel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(0, dp(6), 0, 0)
             }
 
             val details = TextView(this).apply {
-                val score = scored.score ?: 0
                 val priceChange = pool.priceChange1h?.let {
                     String.format(Locale.US, "%.2f%%", it)
                 } ?: "نامشخص"
                 val traders = pool.uniqueTraders1h?.toString() ?: "نامشخص"
                 val buyers = pool.buyers1h?.toString() ?: "نامشخص"
                 val sellers = pool.sellers1h?.toString() ?: "نامشخص"
-                text = pool.name + " (" + pool.symbol + ")\n" +
-                    "وضعیت: نامزد بررسی بازار — نه سیگنال خرید\n" +
-                    "امتیاز حرکت بازار: " + score + " / 100\n" +
-                    "کامل بودن داده‌های بازار: " + scored.completeness + "%\n" +
-                    "نقدینگی: " + (pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
-                    "حجم یک‌ساعته: " + (pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص") + "\n" +
-                    "تغییر قیمت یک‌ساعته: " + priceChange + "\n" +
-                    "معامله‌گران یکتا: " + traders + " | خریدار: " + buyers + " | فروشنده: " + sellers + "\n" +
-                    "DEX: " + pool.dex
-                setTextColor(Color.rgb(245, 242, 234))
-                textSize = 13f
+                text = "وضعیت: نامزد بررسی بازار — نه سیگنال خرید\n" +
+                    "امتیاز حرکت بازار: ${scored.score ?: 0} / 100\n" +
+                    "کامل بودن داده‌های بازار: ${scored.completeness}%\n" +
+                    "تغییر قیمت یک‌ساعته: $priceChange\n" +
+                    "معامله‌گران یکتا: $traders | خریدار: $buyers | فروشنده: $sellers\n" +
+                    "DEX: ${pool.dex}\n" +
+                    "آدرس توکن: ${pool.tokenAddress}"
+                setTextColor(Color.rgb(220, 225, 232))
+                textSize = 12f
                 setLineSpacing(dp(4).toFloat(), 1f)
             }
-            content.addView(details)
-            addWatchlistControl(pool.tokenAddress, content)
-            scoredPoolsByToken[pool.tokenAddress] = scored
+            detailsPanel.addView(details)
+
             val tierView = TextView(this).apply {
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setPadding(0, dp(8), 0, dp(4))
             }
-            content.addView(tierView)
-            candidateTierViews.getOrPut(pool.tokenAddress) { mutableListOf() }
-                .add(tierView)
+            detailsPanel.addView(tierView)
+            candidateTierViews.getOrPut(pool.tokenAddress) { mutableListOf() }.add(tierView)
             updateCandidateTier(pool.tokenAddress)
 
             val security = TextView(this).apply {
                 text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
                 setTextColor(Color.rgb(255, 190, 90))
                 textSize = 12f
-                setPadding(0, dp(12), 0, 0)
+                setPadding(0, dp(8), 0, 0)
             }
-            content.addView(security)
-            addSecurityRetryControl(pool.tokenAddress, content)
-            addSecurityReportControl(pool.tokenAddress, content)
-            securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }
-                .add(security)
+            detailsPanel.addView(security)
+            addSecurityRetryControl(pool.tokenAddress, detailsPanel)
+            addSecurityReportControl(pool.tokenAddress, detailsPanel)
+            securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }.add(security)
 
+            expand.setOnClickListener {
+                val show = detailsPanel.visibility != View.VISIBLE
+                detailsPanel.visibility = if (show) View.VISIBLE else View.GONE
+                expand.text = if (show) "بستن جزئیات  ▴" else "نمایش جزئیات بازار و بررسی امنیت  ▾"
+            }
+            content.addView(expand)
+            content.addView(detailsPanel)
             card.addView(content)
+
             val params = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            params.bottomMargin = dp(12)
+            params.bottomMargin = dp(8)
             container.addView(card, params)
         }
     }
