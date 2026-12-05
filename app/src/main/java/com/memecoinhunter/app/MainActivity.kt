@@ -2576,12 +2576,15 @@ class MainActivity : AppCompatActivity() {
                 val todayReport = reports.firstOrNull { it.date == today }
                 val weekSummary = DailyReportInsights.summarize(reports)
                 addToolCard(
-                    "خلاصه عملکرد ۷ روز اخیر",
-                    "روزهای دارای اسکن: ${weekSummary.activeDays} از ۷\n" +
+                    "خلاصه عملکرد ۷ روز تقویمی اخیر",
+                    "بازه: ${weekSummary.startDate ?: "نامشخص"} تا ${weekSummary.endDate ?: "نامشخص"}\n" +
+                        "روزهای دارای اسکن: ${weekSummary.activeDays} از ۷\n" +
                         "مجموع اسکن‌های موفق: ${weekSummary.totalScans}\n" +
                         "مجموع هشدارهای ثبت‌شده: ${weekSummary.totalAlerts}\n" +
                         "نسبت نامزدهای امتیازدار به استخرهای ثبت‌شده: ${weekSummary.scoredRatePercent}٪\n" +
-                        "آخرین روز ثبت‌شده: ${weekSummary.latestDate ?: "هنوز ثبت نشده"}"
+                        "روند روزانه (اسکن / هشدار):\n" +
+                        weekSummary.dailyBreakdown.joinToString("\n") { "${it.date}: ${it.scans} / ${it.alerts}" } +
+                        "\nآخرین روز دارای گزارش: ${weekSummary.latestDate ?: "هنوز ثبت نشده"}"
                 )
                 addToolCard(
                     "گزارش امروز  •  ${todayReport?.date ?: today}",
