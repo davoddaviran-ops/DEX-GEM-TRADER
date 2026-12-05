@@ -53,7 +53,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="#292316"
-            android:text="AI AGENT  /  2.13"
+            android:text="AI AGENT  /  2.15"
             android:textColor="#D6AD55"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -491,7 +491,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="سیگنال‌ها"
+                            android:text="کیف پول"
                             android:textColor="#99A6B6"
                             android:textSize="9sp" />
                         <TextView
@@ -564,7 +564,7 @@
                         android:gravity="center"
                         android:orientation="vertical"
                         android:background="@drawable/bg_agent_panel"
-                        android:tag="market"
+                        android:tag="positions"
                         android:onClick="navigateToPage"
                         android:clickable="true"
                         android:focusable="true">
@@ -593,7 +593,7 @@
                         android:gravity="center"
                         android:orientation="vertical"
                         android:background="@drawable/bg_agent_panel"
-                        android:tag="signals"
+                        android:tag="wallet"
                         android:onClick="navigateToPage"
                         android:clickable="true"
                         android:focusable="true">
@@ -622,7 +622,7 @@
                         android:gravity="center"
                         android:orientation="vertical"
                         android:background="@drawable/bg_agent_panel"
-                        android:tag="pools"
+                        android:tag="history"
                         android:onClick="navigateToPage"
                         android:clickable="true"
                         android:focusable="true">
@@ -735,7 +735,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="بازار"
+                    android:text="پوزیشن‌ها"
                     android:textColor="#F5F2EA"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -1011,7 +1011,7 @@
                 android:id="@+id/nav_pools_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="استخرها"
+                android:text="توکن‌های معامله‌شده"
                 android:textColor="#B8B3A7"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -1043,6 +1043,7 @@
         </LinearLayout>
         <LinearLayout
             android:id="@+id/nav_more"
+            android:visibility="gone"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
