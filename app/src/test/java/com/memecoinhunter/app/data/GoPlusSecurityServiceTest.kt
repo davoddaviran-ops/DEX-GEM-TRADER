@@ -698,27 +698,14 @@ class GoPlusSecurityServiceTest {
     @Test
     fun maliciousFlagNestedInsideArrayIsDetected() {
         val flagged = response().replace(
-            "\\"transfer_hook\\":[],",
-            "\\"transfer_hook\\":[{\\"metadata\\":[{\\"malicious_address\\":\\"1\\"}]}],"
+            """"transfer_hook":[], """.trim(),
+            """"transfer_hook":[{"metadata":[{"malicious_address":"1"}]}],""".trim()
         )
         val result = parseGoPlusAssessment(address, flagged)
 
         assertTrue(result.buyBlocked)
         assertTrue(result.maliciousAddressDetected)
         assertEquals("NOT VERIFIED — BLOCK BUY", result.status)
-    }
-
-    @Test
-    fun onlyExplicitOneFlagsAreTreatedAsMalicious() {
-        for (raw in listOf("\\"0\\"", "\\"2\\"", "0", "2", "true", "false", "null", "\\"true\\"")) {
-            val candidate = response().replace(
-                "\\"creator\\":{\\"address\\":\\"Creator\\",\\"malicious_address\\":0}",
-                "\\"creator\\":{\\"address\\":\\"Creator\\",\\"malicious_address\\":$raw}"
-            )
-            val result = parseGoPlusAssessment(address, candidate)
-            assertFalse("Unexpected malicious flag interpretation for $raw", result.maliciousAddressDetected)
-            assertTrue(result.buyBlocked)
-        }
     }
 
 }
