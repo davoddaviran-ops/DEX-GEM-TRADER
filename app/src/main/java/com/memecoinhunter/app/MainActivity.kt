@@ -1,6 +1,7 @@
 package com.memecoinhunter.app
 
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import com.google.android.material.card.MaterialCardView
 import androidx.core.app.ActivityCompat
 import androidx.work.Constraints
@@ -133,6 +134,18 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val toolsPage = findViewById<View>(R.id.page_tools)
+                if (toolsPage?.visibility == View.VISIBLE) {
+                    navigateToDashboard()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
         agentEnabled = getSharedPreferences("dex_gem_agent", MODE_PRIVATE).getBoolean("enabled", false)
         showPreviousCrashReport()
         // Background alert setup must never prevent the main scanner UI from opening.
@@ -2024,17 +2037,24 @@ class MainActivity : AppCompatActivity() {
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
         val back = TextView(this).apply {
-            text = "‹  بازگشت به داشبورد"
-            textSize = 11f
+            text = "‹   بازگشت به صفحه اصلی"
+            textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.rgb(226, 189, 104))
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(3), dp(8), dp(3), dp(12))
+            setTextColor(Color.rgb(17, 23, 34))
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(214, 173, 85))
+                cornerRadius = dp(12).toFloat()
+            }
             isClickable = true
             isFocusable = true
+            contentDescription = "بازگشت به داشبورد اصلی"
             setOnClickListener { navigateToDashboard() }
         }
-        root.addView(back)
+        root.addView(back, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) })
 
         when (page) {
             "modules" -> {

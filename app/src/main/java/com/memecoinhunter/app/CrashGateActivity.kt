@@ -34,6 +34,13 @@ class CrashGateActivity : Activity() {
         try {
             val prefs = getSharedPreferences("dex_gem_crash_report", MODE_PRIVATE)
             val report = prefs.getString("last_crash", null)
+            // Normal launches must go straight to the app. Keep this gate visible
+            // only when there is an actual crash report to inspect.
+            if (report.isNullOrBlank()) {
+                startActivity(Intent(this@CrashGateActivity, MainActivity::class.java))
+                finish()
+                return
+            }
             val time = prefs.getLong("crash_time", 0L)
             val timestamp = if (time > 0L) {
                 java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))
