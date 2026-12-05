@@ -191,6 +191,7 @@ class MainActivity : AppCompatActivity() {
             refreshMarketOnly()
         }
 
+        renderSimpleDashboard()
         fetchData()
 
         runCatching { MarketAlertNotifications.createChannel(this) }
