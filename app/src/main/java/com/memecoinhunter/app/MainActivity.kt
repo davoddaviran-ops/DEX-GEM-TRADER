@@ -1473,7 +1473,7 @@ class MainActivity : AppCompatActivity() {
         showPoolMessage("دریافت داده زنده استخرها ناموفق بود؛ دوباره تلاش کنید.")
         marketStatusView?.text = "دریافت بازار ناموفق بود؛ اتصال اینترنت را بررسی کنید."
         marketMetaView?.text =
-            "جزئیات خطا: " + reason.replace(Regex("[\\\\r\\\\n\\\\t]+"), " ").take(240) +
+            "جزئیات خطا: " + reason.replace(Regex("[\\r\\n\\t]+"), " ").take(240) +
             "\nاطلاعات قبلی به‌عنوان داده زنده نمایش داده نمی‌شوند.\n" + savedMarketFreshnessText()
         statusView?.text = "اتصال به منبع داده زنده برقرار نشد"
         homeScannerStatusView?.text =
@@ -1576,6 +1576,7 @@ class MainActivity : AppCompatActivity() {
                     securityRetryViews.clear()
                     securityReportViews.clear()
                     marketListContainer?.removeAllViews()
+                    renderSignals(scoredPools)
                     addMarketWatchlistFilter()
                     renderFilteredMarketCards()
                     poolListContainer?.removeAllViews()
@@ -1585,7 +1586,6 @@ class MainActivity : AppCompatActivity() {
                     persistAndRenderAlerts(marketAlerts)
                     updateHomeDashboard(scoredPools, marketAlerts)
                     renderSimpleDashboard()
-                    renderSignals(scoredPools)
                     if (activeToolPage == "scanner") renderToolPage("scanner")
                     marketStatusView?.text =
                         (if (failedSources.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
