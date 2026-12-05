@@ -134,6 +134,7 @@ class MainActivity : AppCompatActivity() {
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        findViewById<TextView>(R.id.tool_back_button)?.setOnClickListener { navigateToDashboard() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val toolsPage = findViewById<View>(R.id.page_tools)
@@ -1482,6 +1483,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateToDashboard() {
+        findViewById<View>(R.id.tool_back_button)?.visibility = View.GONE
         val ids = intArrayOf(R.id.page_home, R.id.page_market, R.id.page_pools, R.id.page_signals, R.id.page_tools)
         ids.forEach { id -> findViewById<View>(id)?.visibility = if (id == R.id.page_home) View.VISIBLE else View.GONE }
         renderSimpleDashboard()
@@ -1569,6 +1571,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openToolPage(page: String) {
         activeToolPage = page
+        findViewById<View>(R.id.tool_back_button)?.visibility = View.VISIBLE
         val pageIds = intArrayOf(R.id.page_home, R.id.page_market, R.id.page_pools, R.id.page_signals, R.id.page_tools)
         pageIds.forEach { id ->
             findViewById<View>(id)?.visibility =
@@ -2036,26 +2039,6 @@ class MainActivity : AppCompatActivity() {
             else -> "مرکز ماژول‌های ایجنت"
         }
         addToolCard("DEX GEM  /  AUTONOMOUS AGENT", "$title\nSOLANA NETWORK  •  LIVE MARKET DATA  •  READ ONLY", Color.rgb(119, 221, 176))
-        val back = TextView(this).apply {
-            text = "‹   بازگشت به صفحه اصلی"
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.rgb(17, 23, 34))
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(214, 173, 85))
-                cornerRadius = dp(12).toFloat()
-            }
-            isClickable = true
-            isFocusable = true
-            contentDescription = "بازگشت به داشبورد اصلی"
-            setOnClickListener { navigateToDashboard() }
-        }
-        root.addView(back, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) })
-
         when (page) {
             "modules" -> {
                 addToolCard("مرکز عملیات", "همه بخش‌های ربات از اینجا در دسترس‌اند. وضعیت داده‌ها از موتور اصلی خوانده می‌شود؛ هیچ عدد آزمایشی به‌عنوان داده زنده نمایش داده نمی‌شود.")
