@@ -24,17 +24,18 @@ class DailyReportArchiveTest {
     @Test
     fun keepsNewestThirtyDaysAndOnlyThreeUniqueCandidates() {
         var reports = emptyList<DailyReport>()
-        for (day in 1..35) {
-            val date = "2026-12-" + day.toString().padStart(2, '0')
+        val dates = (1..30).map { "2026-11-" + it.toString().padStart(2, '0') } +
+            (1..5).map { "2026-12-" + it.toString().padStart(2, '0') }
+        dates.forEachIndexed { index, date ->
             reports = DailyReportArchive.recordScan(
-                reports, date, day.toLong(), 10, 5, 2, 0,
+                reports, date, (index + 1).toLong(), 10, 5, 2, 0,
                 listOf("A", "A", "B", "C", "D")
             )
         }
         assertEquals(30, reports.size)
-        assertEquals("2026-12-35", reports.first().date)
+        assertEquals("2026-12-05", reports.first().date)
         assertEquals(listOf("A", "B", "C"), reports.first().topCandidates)
-        assertTrue(reports.none { it.date == "2026-12-01" })
+        assertTrue(reports.none { it.date == "2026-11-05" })
     }
 
     @Test
