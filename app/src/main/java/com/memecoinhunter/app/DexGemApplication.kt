@@ -68,7 +68,9 @@ class DexGemApplication : Application() {
             }
             com.reown.appkit.client.AppKit.initialize(
                 init = com.reown.appkit.client.Modal.Params.Init(
-                    core = com.reown.android.CoreClient
+                    core = com.reown.android.CoreClient,
+                    // Promote Phantom in the existing full wallet list without hiding other wallets.
+                    recommendedWalletsIds = listOf("a797aa35c0fadbfc1a53e7f675162ed5226968b44a19ee3d24385c64d1d3c393")
                 ),
                 onSuccess = {
                     walletSdkReady = true
