@@ -55,7 +55,7 @@ class WatchlistCsvExportTest {
                 )
             )
         )
-        assertTrue(csv.endsWith("\"Alpha\",\"ALP\",\"A\",\"\",\"\",\"\",\"\",\"\"\n"))
+        assertTrue(csv.endsWith("\"Alpha\",\"ALP\",\"A\",\"\",\"\",\"\",\"\",\"\",\"\"\n"))
     }
 
     @Test fun quotesCommasAndEscapesQuotes() {
