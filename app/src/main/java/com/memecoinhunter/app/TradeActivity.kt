@@ -16,6 +16,7 @@ import com.memecoinhunter.app.data.RugCheckSecurityService
 import com.memecoinhunter.app.data.RugCheckAssessment
 import com.memecoinhunter.app.data.SolanaTokenMetadata
 import com.memecoinhunter.app.data.SolanaTokenMetadataService
+import com.memecoinhunter.app.data.SolanaBlockHeightService
 import com.memecoinhunter.app.data.TradeSecurityDecision
 import com.memecoinhunter.app.data.evaluateTradeSecurity
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * One-shot, user-confirmed SOL -> SPL token trade preparation.
@@ -162,6 +166,8 @@ class TradeActivity : AppCompatActivity() {
                     order.feeMint?.let { append(" • Mint: $it") }
                     append("\nمسیر: ${order.routeLabels.joinToString(" → ").ifBlank { order.router ?: "نامشخص" }}")
                     append("\nRequest ID: ${order.requestId}")
+                    order.lastValidBlockHeight?.let { append("\nآخرین Block Height معتبر: $it") }
+                    order.expireAt?.let { append("\nانقضای RFQ: $it") }
                     append("\n$securityLine")
                     if (decision.reasons.isNotEmpty()) {
                         append("\nدلایل مسدودسازی:")
@@ -203,17 +209,60 @@ class TradeActivity : AppCompatActivity() {
 
     private fun requestWalletSignature() {
         if (!canSignCurrentOrder()) {
-            statusView.text = "قفل امنیتی فعال است؛ توکن VERIFIED نیست و امضای تراکنش مجاز نیست."
+            statusView.text = "قفل امنیتی یا محدودیت قیمت/کارمزد فعال است؛ امضای تراکنش مجاز نیست."
             return
         }
         val order = pendingOrder ?: return
-        runCatching {
-            val unsignedBytes = Base64.decode(order.transactionBase64, Base64.DEFAULT)
-            val unsignedBase58 = PhantomDeepLinkConnector.encodeBase58(unsignedBytes)
-            val uri = PhantomDeepLinkConnector.createSignTransactionUri(this, unsignedBase58)
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        }.onFailure { error ->
-            statusView.text = "بازکردن درخواست امضا ناموفق بود: ${error.message ?: "خطای نامشخص"}"
+        signButton.isEnabled = false
+        statusView.text = "در حال بررسی اعتبار سفارش روی شبکهٔ اصلی…"
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { ensureOrderFresh(order) }
+                val unsignedBytes = Base64.decode(order.transactionBase64, Base64.DEFAULT)
+                val unsignedBase58 = PhantomDeepLinkConnector.encodeBase58(unsignedBytes)
+                val uri = PhantomDeepLinkConnector.createSignTransactionUri(this@TradeActivity, unsignedBase58)
+                statusView.text = "سفارش معتبر است؛ Phantom برای امضای همین تراکنش باز می‌شود."
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (error: Exception) {
+                statusView.text = "سفارش منقضی یا نامعتبر است؛ سفارش تازه بگیر. ${error.message ?: "خطای نامشخص"}"
+                signButton.isEnabled = approvalCheck.isChecked && canSignCurrentOrder()
+            }
+        }
+    }
+
+    private fun ensureOrderFresh(order: JupiterSwapOrder) {
+        val hasBlockHeightExpiry = order.lastValidBlockHeight != null
+        val hasTimeExpiry = !order.expireAt.isNullOrBlank()
+        require(hasBlockHeightExpiry || hasTimeExpiry) {
+            "Jupiter did not provide an expiry field; fail-closed."
+        }
+        order.lastValidBlockHeight?.let { lastValid ->
+            val currentHeight = SolanaBlockHeightService().fetchCurrentBlockHeight()
+            require(currentHeight < lastValid) {
+                "آخرین Block Height معتبر سفارش گذشته است."
+            }
+        }
+        order.expireAt?.let { expiryText ->
+            val expiryMillis = parseExpiryMillis(expiryText)
+                ?: throw IllegalStateException("فرمت زمان انقضای Jupiter قابل تشخیص نیست.")
+            require(expiryMillis > System.currentTimeMillis() + 5_000L) {
+                "مهلت سفارش RFQ تمام شده یا کمتر از ۵ ثانیه باقی مانده است."
+            }
+        }
+    }
+
+    private fun parseExpiryMillis(value: String): Long? {
+        value.toLongOrNull()?.let { numeric ->
+            return if (numeric < 10_000_000_000L) numeric * 1000L else numeric
+        }
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSX", "yyyy-MM-dd'T'HH:mm:ssX")
+        return patterns.firstNotNullOfOrNull { pattern ->
+            runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }.parse(value)?.time
+            }.getOrNull()
         }
     }
 
@@ -257,6 +306,7 @@ class TradeActivity : AppCompatActivity() {
                 lastSignedSignature = PhantomDeepLinkConnector.primarySignatureBase58(signed.transactionBase58)
                 statusView.text = "امضای کیف پول دریافت شد. Signature: $lastSignedSignature\nدر حال بررسی نهایی امنیت و ارسال…"
                 val latest = withContext(Dispatchers.IO) {
+                    ensureOrderFresh(order)
                     val goPlus = GoPlusSecurityService().fetchAssessment(order.outputMint)
                     val rugCheck = RugCheckSecurityService().fetchAssessment(order.outputMint)
                     Triple(goPlus, rugCheck, evaluateTradeSecurity(goPlus, rugCheck))
@@ -269,7 +319,11 @@ class TradeActivity : AppCompatActivity() {
                     return@launch
                 }
                 val result = withContext(Dispatchers.IO) {
-                    JupiterSwapService().executeSignedOrder(signedBase64, order.requestId)
+                    JupiterSwapService().executeSignedOrder(
+                        signedBase64,
+                        order.requestId,
+                        order.lastValidBlockHeight
+                    )
                 }
                 statusView.text = if (result.successful) {
                     "تراکنش در Jupiter موفق اعلام شد. Signature: ${result.signature}\nمقدار ورودی: ${result.inputAmount ?: "نامشخص"}\nمقدار خروجی: ${result.outputAmount ?: "نامشخص"}"
