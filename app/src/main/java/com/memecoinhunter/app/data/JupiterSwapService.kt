@@ -111,11 +111,9 @@ internal fun parseJupiterSwapExecution(body: String): JupiterSwapExecution {
         successful = success,
         signature = signature,
         inputAmount = root.optString("totalInputAmount")
-            .takeIf { it.isNotBlank() && it != "null" }
-            ?: root.optString("inputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+            .takeIf { it.isNotBlank() && it != "null" },
         outputAmount = root.optString("totalOutputAmount")
-            .takeIf { it.isNotBlank() && it != "null" }
-            ?: root.optString("outputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+            .takeIf { it.isNotBlank() && it != "null" },
         error = error ?: if (success) null else "Jupiter did not confirm a successful execution."
     )
 }
