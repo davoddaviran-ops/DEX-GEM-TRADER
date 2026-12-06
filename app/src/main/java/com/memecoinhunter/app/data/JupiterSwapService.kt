@@ -6,7 +6,6 @@ import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Base64
 
 /**
  * Jupiter Swap API v2 live-order client.
@@ -61,12 +60,12 @@ internal fun parseJupiterSwapOrder(
     require(transaction.isNotBlank() && transaction != "null") {
         "Jupiter did not return an executable unsigned transaction."
     }
-    val transactionBytes = try {
-        Base64.getDecoder().decode(transaction)
-    } catch (error: IllegalArgumentException) {
-        throw IllegalArgumentException("Jupiter transaction is not valid base64.", error)
-    }
-    require(transactionBytes.size in 65..1232) { "Jupiter transaction size is invalid." }
+    require(transaction.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) &&
+        transaction.length in 88..1644 && transaction.length % 4 == 0
+    ) { "Jupiter transaction is not valid base64." }
+    val estimatedTransactionBytes = transaction.length * 3 / 4 -
+        transaction.takeLastWhile { it == '=' }.length
+    require(estimatedTransactionBytes in 65..1232) { "Jupiter transaction size is invalid." }
 
     val impact = root.optString("priceImpactPct").toBigDecimalOrNull()
         ?.multiply(BigDecimal("100"))
@@ -152,12 +151,12 @@ class JupiterSwapService(
      */
     fun executeSignedOrder(signedTransactionBase64: String, requestId: String): JupiterSwapExecution {
         require(requestId.isNotBlank() && requestId.length <= 256) { "Invalid Jupiter requestId." }
-        val bytes = try {
-            Base64.getDecoder().decode(signedTransactionBase64)
-        } catch (error: IllegalArgumentException) {
-            throw IllegalArgumentException("Signed transaction is not valid base64.", error)
-        }
-        require(bytes.size in 65..1232) { "Signed transaction size is invalid." }
+        require(signedTransactionBase64.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) &&
+            signedTransactionBase64.length in 88..1644 && signedTransactionBase64.length % 4 == 0
+        ) { "Signed transaction is not valid base64." }
+        val estimatedBytes = signedTransactionBase64.length * 3 / 4 -
+            signedTransactionBase64.takeLastWhile { it == '=' }.length
+        require(estimatedBytes in 65..1232) { "Signed transaction size is invalid." }
         val payload = JSONObject()
             .put("signedTransaction", signedTransactionBase64)
             .put("requestId", requestId)
