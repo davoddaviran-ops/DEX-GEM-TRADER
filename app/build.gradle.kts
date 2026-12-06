@@ -61,8 +61,8 @@ android {
         applicationId = "com.memecoinhunter.app"
         minSdk = 23
         targetSdk = 36
-        versionCode = 53
-        versionName = "2.44"
+        versionCode = 54
+        versionName = "2.45"
         buildConfigField("String", "REOWN_PROJECT_ID", "\"$reownProjectId\"")
 
         vectorDrawables {
