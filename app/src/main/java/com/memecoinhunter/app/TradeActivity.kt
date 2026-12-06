@@ -7,14 +7,11 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.memecoinhunter.app.data.GoPlusSecurityService
 import com.memecoinhunter.app.data.JupiterSwapOrder
 import com.memecoinhunter.app.data.JupiterSwapService
-import com.memecoinhunter.app.data.TokenSecurityAssessment
-import com.memecoinhunter.app.data.RugCheckAssessment
 import com.memecoinhunter.app.data.RugCheckSecurityService
 import com.memecoinhunter.app.data.TradeSecurityDecision
 import com.memecoinhunter.app.data.evaluateTradeSecurity
@@ -31,8 +28,6 @@ import java.math.RoundingMode
 class TradeActivity : AppCompatActivity() {
     private val solMint = "So11111111111111111111111111111111111111112"
     private var pendingOrder: JupiterSwapOrder? = null
-    private var latestAssessment: TokenSecurityAssessment? = null
-    private var latestRugCheck: RugCheckAssessment? = null
     private var latestDecision: TradeSecurityDecision? = null
     private var pendingWalletAddress: String? = null
     private var busy = false
@@ -130,8 +125,6 @@ class TradeActivity : AppCompatActivity() {
                     )
                     Triple(assessment, rugCheck, order) to decision
                 }
-                latestAssessment = result.first.first
-                latestRugCheck = result.first.second
                 latestDecision = result.second
                 pendingOrder = result.first.third
                 pendingWalletAddress = taker
@@ -155,9 +148,11 @@ class TradeActivity : AppCompatActivity() {
                         decision.reasons.forEach { append("\n• $it") }
                     }
                 }
-                approvalCheck.isEnabled = decision.verified
+                approvalCheck.isEnabled = decision.verified &&
+                    order.priceImpactPercent?.let { it <= MAX_PRICE_IMPACT_PERCENT } == true &&
+                    order.feeBps?.let { it <= MAX_FEE_BPS } == true
                 if (!decision.verified) {
-                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck شرایط لازم را پاس نکرده و امضا/ارسال مسدود است."
+                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck یا محدودیت اثر قیمت/کارمزد را پاس نکرده و امضا/ارسال مسدود است."
                 } else {
                     statusView.text = "سفارش آماده است. جزئیات را بررسی و تأیید کن."
                 }
@@ -165,8 +160,6 @@ class TradeActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 pendingOrder = null
                 pendingWalletAddress = null
-                latestAssessment = null
-                latestRugCheck = null
                 latestDecision = null
                 orderView.text = "سفارشی آماده نشد."
                 statusView.text = "آماده‌سازی ناموفق: ${error.message ?: "خطای نامشخص"}"
@@ -177,8 +170,14 @@ class TradeActivity : AppCompatActivity() {
         }
     }
 
-    private fun canSignCurrentOrder(): Boolean =
-        pendingOrder != null && latestDecision?.verified == true
+    private fun canSignCurrentOrder(): Boolean {
+        val order = pendingOrder ?: return false
+        val impact = order.priceImpactPercent ?: return false
+        val feeBps = order.feeBps ?: return false
+        return latestDecision?.verified == true &&
+            impact <= MAX_PRICE_IMPACT_PERCENT &&
+            feeBps <= MAX_FEE_BPS
+    }
 
     private fun requestWalletSignature() {
         if (!canSignCurrentOrder()) {
@@ -238,8 +237,6 @@ class TradeActivity : AppCompatActivity() {
                     val rugCheck = RugCheckSecurityService().fetchAssessment(order.outputMint)
                     Triple(goPlus, rugCheck, evaluateTradeSecurity(goPlus, rugCheck))
                 }
-                latestAssessment = latest.first
-                latestRugCheck = latest.second
                 latestDecision = latest.third
                 if (!latest.third.verified) {
                     statusView.text = "بررسی مجدد امنیت توکن موفق به تأیید نشد؛ تراکنش به Jupiter ارسال نشد.\n${latest.third.reasons.joinToString("\n")}"
@@ -257,8 +254,6 @@ class TradeActivity : AppCompatActivity() {
                 }
                 pendingOrder = null
                 pendingWalletAddress = null
-                latestAssessment = null
-                latestRugCheck = null
                 latestDecision = null
             } catch (error: Exception) {
                 statusView.text = "ارسال/تأیید تراکنش کامل نشد: ${error.message ?: "خطای نامشخص"}. قبل از تلاش دوباره وضعیت Signature را بررسی کن."
@@ -268,4 +263,9 @@ class TradeActivity : AppCompatActivity() {
 
     private fun shortAddress(address: String): String =
         if (address.length > 12) "${address.take(6)}…${address.takeLast(5)}" else address
+
+    companion object {
+        private const val MAX_PRICE_IMPACT_PERCENT = 5.0
+        private const val MAX_FEE_BPS = 100
+    }
 }
