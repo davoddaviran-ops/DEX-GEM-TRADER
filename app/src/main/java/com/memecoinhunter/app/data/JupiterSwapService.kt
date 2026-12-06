@@ -61,7 +61,7 @@ internal fun parseJupiterSwapOrder(
         "Jupiter did not return an executable unsigned transaction."
     }
     require(transaction.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) &&
-        transaction.length in 88..1644 && transaction.length % 4 == 0
+        transaction.length in 87..1644 && transaction.length % 4 != 1
     ) { "Jupiter transaction is not valid base64." }
     val estimatedTransactionBytes = transaction.length * 3 / 4 -
         transaction.takeLastWhile { it == '=' }.length
@@ -153,7 +153,7 @@ class JupiterSwapService(
     fun executeSignedOrder(signedTransactionBase64: String, requestId: String): JupiterSwapExecution {
         require(requestId.isNotBlank() && requestId.length <= 256) { "Invalid Jupiter requestId." }
         require(signedTransactionBase64.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) &&
-            signedTransactionBase64.length in 88..1644 && signedTransactionBase64.length % 4 == 0
+            signedTransactionBase64.length in 87..1644 && signedTransactionBase64.length % 4 != 1
         ) { "Signed transaction is not valid base64." }
         val estimatedBytes = signedTransactionBase64.length * 3 / 4 -
             signedTransactionBase64.takeLastWhile { it == '=' }.length
@@ -222,9 +222,7 @@ class JupiterSwapService(
         }
     }
 
-    private fun isSolanaAddress(value: String): Boolean =
-        value.length in 32..44 &&
-            value.all { it in "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz" }
+    private fun isSolanaAddress(value: String): Boolean = isValidSolanaAddress(value)
 
     companion object {
         private const val BASE_URL = "https://api.jup.ag/swap/v2"
