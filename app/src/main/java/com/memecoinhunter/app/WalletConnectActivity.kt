@@ -9,11 +9,24 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.reown.appkit.client.AppKit
 import com.reown.appkit.ui.AppKitView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.net.HttpURLConnection
+import java.net.URL
 
 class WalletConnectActivity : AppCompatActivity() {
     private var appKitRegistered = false
+    private var walletRefreshJob: Job? = null
+
+    private data class WalletInfo(
+        val address: String,
+        val balanceText: String
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +46,7 @@ class WalletConnectActivity : AppCompatActivity() {
         runCatching {
             AppKit.register(this)
             appKitRegistered = true
-            findViewById<AppKitView>(R.id.wallet_appkit_view).setOnCloseModal { finish() }
+            findViewById<AppKitView>(R.id.wallet_appkit_view).setOnCloseModal { refreshWalletInfo() }
             handleWalletDeepLink(intent)
         }.onFailure { error ->
             findViewById<TextView>(R.id.wallet_config_status).apply {
@@ -44,10 +57,102 @@ class WalletConnectActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (appKitRegistered) refreshWalletInfo()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWalletDeepLink(intent)
+    }
+
+    private fun refreshWalletInfo() {
+        if (!appKitRegistered || isFinishing || isDestroyed) return
+        walletRefreshJob?.cancel()
+        walletRefreshJob = lifecycleScope.launch {
+            val status = findViewById<TextView>(R.id.wallet_account_status)
+            val addressView = findViewById<TextView>(R.id.wallet_public_address)
+            val balanceView = findViewById<TextView>(R.id.wallet_sol_balance)
+            status.text = "در حال بررسی اتصال کیف پول…"
+
+            try {
+                val walletInfo = withContext(Dispatchers.IO) { loadWalletInfo() }
+                if (walletInfo == null) {
+                    status.text = "هنوز کیف پول سولانا متصل نشده است."
+                    addressView.text = "آدرس عمومی: —"
+                    balanceView.text = "موجودی SOL: —"
+                } else {
+                    status.text = "کیف پول سولانا متصل است"
+                    addressView.text = "آدرس عمومی: ${walletInfo.address}"
+                    balanceView.text = walletInfo.balanceText
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                status.text = "خواندن اطلاعات کیف پول ناموفق بود."
+                balanceView.text = "موجودی SOL: دریافت نشد"
+                Toast.makeText(
+                    this@WalletConnectActivity,
+                    "خطا در دریافت اطلاعات عمومی کیف پول: ${error.message ?: "نامشخص"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun loadWalletInfo(): WalletInfo? {
+        val account = AppKit.getAccount() ?: return null
+        val chain = account.chain
+        if (
+            chain.chainNamespace != "solana" ||
+            chain.chainReference != "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+        ) {
+            return null
+        }
+
+        val balanceText = runCatching {
+            val lamports = fetchSolanaBalanceLamports(account.address)
+            val sol = BigDecimal.valueOf(lamports).movePointLeft(9).stripTrailingZeros().toPlainString()
+            "موجودی SOL: $sol"
+        }.getOrElse {
+            "موجودی SOL: دریافت نشد"
+        }
+
+        return WalletInfo(account.address, balanceText)
+    }
+
+    private fun fetchSolanaBalanceLamports(address: String): Long {
+        val connection = (URL("https://api.mainnet-beta.solana.com").openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            val payload = JSONObject()
+                .put("jsonrpc", "2.0")
+                .put("id", 1)
+                .put("method", "getBalance")
+                .put("params", org.json.JSONArray().put(address).put(JSONObject().put("commitment", "confirmed")))
+            connection.outputStream.use { output ->
+                output.write(payload.toString().toByteArray(Charsets.UTF_8))
+            }
+            val responseCode = connection.responseCode
+            val responseStream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+            val responseText = responseStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (responseCode !in 200..299) {
+                throw IllegalStateException("Solana RPC HTTP $responseCode")
+            }
+            val response = JSONObject(responseText)
+            if (response.has("error")) {
+                throw IllegalStateException("Solana RPC returned an error")
+            }
+            return response.getJSONObject("result").getLong("value")
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun handleWalletDeepLink(intent: Intent?) {
@@ -69,6 +174,7 @@ class WalletConnectActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        walletRefreshJob?.cancel()
         if (appKitRegistered) runCatching { AppKit.unregister() }
         super.onDestroy()
     }
