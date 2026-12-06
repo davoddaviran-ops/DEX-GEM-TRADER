@@ -1529,13 +1529,38 @@ class MainActivity : AppCompatActivity() {
 
                 // A connected public Phantom address is required for a live Jupiter screening quote.
                 // The encrypted session secret is immediately cleared; the scanner never signs or sends.
-                val approvedTokens: List<ApprovedTokenCandidate> = runCatching {
+                val diagnosticsPrefs = getSharedPreferences("dex_gem_scan_diagnostics", MODE_PRIVATE)
+                var walletSessionMissing = false
+                val scanResult = runCatching {
                     val session = PhantomSessionStore(applicationContext).load()
-                        ?: return@runCatching emptyList()
-                    val publicAddress = session.publicAddress
-                    session.dappSecretKey.fill(0)
-                    ApprovedTokenScanner().scan(scoredPools, publicAddress)
-                }.getOrElse { emptyList() }
+                    if (session == null) {
+                        walletSessionMissing = true
+                        null
+                    } else {
+                        val publicAddress = session.publicAddress
+                        session.dappSecretKey.fill(0)
+                        ApprovedTokenScanner().scanWithDiagnostics(scoredPools, publicAddress)
+                    }
+                }
+                val approvedTokens: List<ApprovedTokenCandidate> = scanResult.getOrNull()?.approved.orEmpty()
+                val scanDiagnostics = scanResult.getOrNull()?.diagnostics
+                diagnosticsPrefs.edit()
+                    .putBoolean("wallet_session_missing", walletSessionMissing)
+                    .putBoolean("scanner_failed", scanResult.isFailure)
+                    .putInt("market_pools", scanDiagnostics?.marketPools ?: scoredPools.size)
+                    .putInt("market_eligible", scanDiagnostics?.marketEligible ?: 0)
+                    .putInt("market_filtered", scanDiagnostics?.marketFiltered ?: 0)
+                    .putInt("invalid_mint", scanDiagnostics?.invalidMint ?: 0)
+                    .putInt("security_rejected", scanDiagnostics?.securityRejected ?: 0)
+                    .putInt("metadata_rejected", scanDiagnostics?.metadataRejected ?: 0)
+                    .putInt("quote_rejected", scanDiagnostics?.quoteRejected ?: 0)
+                    .putInt("provider_errors", scanDiagnostics?.providerErrors ?: 0)
+                    .putString("last_failure_stage", scanDiagnostics?.lastFailureStage.orEmpty())
+                    .putString("last_failure_reason", scanDiagnostics?.lastFailureReason.orEmpty())
+                    .putString("scan_exception", scanResult.exceptionOrNull()?.let {
+                        (it.message ?: it.javaClass.simpleName).replace(Regex("[\\r\\n\\t]+"), " ").take(160)
+                    }.orEmpty())
+                    .apply()
 
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
@@ -2556,6 +2581,26 @@ class MainActivity : AppCompatActivity() {
                 val candidates = latestScoredPools.filter { it.score != null }
                     .sortedWith(compareByDescending<ScoredPool> { it.score ?: -1 }.thenByDescending { it.completeness })
                 addToolCard("وضعیت موتور اسکن", "شبکه: Solana\\nاستخرهای آخرین دریافت: ${latestScoredPools.size}\\nنامزدهای دارای امتیاز: ${candidates.size}\\nموارد فاقد داده کافی: ${latestScoredPools.size - candidates.size}\\nواچ‌لیست: ${watchedTokens.size} آدرس\\nوضعیت معامله: NOT VERIFIED — BLOCK BUY")
+                val diagnosticPrefs = getSharedPreferences("dex_gem_scan_diagnostics", MODE_PRIVATE)
+                val walletMissing = diagnosticPrefs.getBoolean("wallet_session_missing", false)
+                val scannerFailed = diagnosticPrefs.getBoolean("scanner_failed", false)
+                val failureStage = diagnosticPrefs.getString("last_failure_stage", "").orEmpty()
+                val failureReason = diagnosticPrefs.getString("last_failure_reason", "").orEmpty()
+                val exceptionText = diagnosticPrefs.getString("scan_exception", "").orEmpty()
+                val diagnosticSummary = when {
+                    walletMissing -> "نشست امن Phantom در حافظه برنامه پیدا نشد؛ اتصال مجدد لازم است."
+                    scannerFailed -> "اجرای اسکنر با خطا متوقف شد: $exceptionText"
+                    else -> "استخرهای بازار: ${diagnosticPrefs.getInt("market_pools", 0)}\\n" +
+                        "عبور از فیلترهای اولیه بازار: ${diagnosticPrefs.getInt("market_eligible", 0)}\\n" +
+                        "ردشده در فیلترهای اولیه: ${diagnosticPrefs.getInt("market_filtered", 0)}\\n" +
+                        "ردشده در بررسی امنیتی: ${diagnosticPrefs.getInt("security_rejected", 0)}\\n" +
+                        "ردشده در اطلاعات آن‌چین: ${diagnosticPrefs.getInt("metadata_rejected", 0)}\\n" +
+                        "ردشده در سفارش/اعتبار زمانی: ${diagnosticPrefs.getInt("quote_rejected", 0)}\\n" +
+                        "خطاهای سرویس‌دهنده: ${diagnosticPrefs.getInt("provider_errors", 0)}\\n" +
+                        "آدرس نامعتبر: ${diagnosticPrefs.getInt("invalid_mint", 0)}" +
+                        if (failureStage.isNotBlank()) "\\nآخرین مرحله خطادار: $failureStage\\nجزئیات: $failureReason" else ""
+                }
+                addToolCard("عیب‌یابی آخرین اسکن", diagnosticSummary, Color.rgb(226, 189, 104))
                 val refresh = TextView(this).apply {
                     text = "↻  اسکن دوباره بازار"
                     textSize = 13f
