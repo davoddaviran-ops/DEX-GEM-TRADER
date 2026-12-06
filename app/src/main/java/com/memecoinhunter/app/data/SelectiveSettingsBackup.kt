@@ -82,7 +82,8 @@ object SelectiveSettingsBackupCodec {
             require(watchlistArray.length() <= MAX_WATCHLIST_ITEMS) { "Watchlist is too large" }
             val watchlist = linkedSetOf<String>()
             for (index in 0 until watchlistArray.length()) {
-                val address = watchlistArray.getString(index)
+                val address = watchlistArray.get(index) as? String
+                    ?: throw IllegalArgumentException("Watchlist entries must be strings")
                 require(isValidSolanaAddress(address)) { "Invalid Solana address in watchlist" }
                 require(watchlist.add(address)) { "Duplicate watchlist address" }
             }
@@ -101,7 +102,8 @@ object SelectiveSettingsBackupCodec {
             require(alertsArray.length() <= alertTypes.size) { "Too many alert types" }
             val alerts = linkedSetOf<String>()
             for (index in 0 until alertsArray.length()) {
-                val type = alertsArray.getString(index)
+                val type = alertsArray.get(index) as? String
+                    ?: throw IllegalArgumentException("Alert types must be strings")
                 require(type in alertTypes) { "Unknown alert type" }
                 require(alerts.add(type)) { "Duplicate alert type" }
             }
