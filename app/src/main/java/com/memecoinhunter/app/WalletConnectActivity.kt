@@ -40,6 +40,7 @@ class WalletConnectActivity : AppCompatActivity() {
             refreshSavedPhantomBalance()
         }
         findViewById<TextView>(R.id.phantom_clear_button).setOnClickListener {
+            PhantomDeepLinkConnector.clearSession(this)
             getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE).edit().remove(PHANTOM_ADDRESS_KEY).apply()
             phantomBalanceJob?.cancel()
             findViewById<TextView>(R.id.phantom_account_status).text = "Phantom: آدرس ذخیره‌شده پاک شد"
@@ -130,7 +131,7 @@ class WalletConnectActivity : AppCompatActivity() {
         if (uri.scheme != "dexgemtrader" || uri.host != "phantom" || uri.path != "/connect") return
 
         runCatching {
-            PhantomDeepLinkConnector.consumeCallback(uri)
+            PhantomDeepLinkConnector.consumeCallback(this, uri)
         }.onSuccess { connection ->
             getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
                 .edit()
@@ -155,10 +156,9 @@ class WalletConnectActivity : AppCompatActivity() {
      * as a live signing authorization after the activity is reopened.
      */
     private fun restoreSavedPhantomAddress() {
-        val address = getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
-            .getString(PHANTOM_ADDRESS_KEY, null)
-            ?.takeIf { it.length in 32..44 && it.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) } }
-            ?: return
+        val record = PhantomSessionStore(this).load() ?: return
+        val address = record.publicAddress
+        record.dappSecretKey.fill(0)
         showPhantomAddress(address, newlyConnected = false)
     }
 
