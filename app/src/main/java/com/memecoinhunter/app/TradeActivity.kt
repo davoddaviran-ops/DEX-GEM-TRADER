@@ -38,6 +38,7 @@ class TradeActivity : AppCompatActivity() {
     private var latestDecision: TradeSecurityDecision? = null
     private var pendingWalletAddress: String? = null
     private var lastSignedSignature: String? = null
+    private var pendingTokenDecimals: Int? = null
     private var busy = false
 
     private data class PreparedOrder(
@@ -145,6 +146,7 @@ class TradeActivity : AppCompatActivity() {
                 latestDecision = result.decision
                 pendingOrder = result.order
                 pendingWalletAddress = taker
+                pendingTokenDecimals = metadata.decimals
                 lastSignedSignature = null
                 val assessment = result.assessment
                 val rugCheck = result.rugCheck
@@ -325,19 +327,30 @@ class TradeActivity : AppCompatActivity() {
                         order.lastValidBlockHeight
                     )
                 }
+                val inputSol = result.inputAmount?.let {
+                    BigDecimal(it).movePointLeft(9).stripTrailingZeros().toPlainString()
+                } ?: "نامشخص"
+                val outputToken = result.outputAmount?.let { raw ->
+                    BigDecimal(raw)
+                        .movePointLeft(pendingTokenDecimals ?: 0)
+                        .stripTrailingZeros()
+                        .toPlainString()
+                } ?: "نامشخص"
                 statusView.text = if (result.successful) {
-                    "تراکنش در Jupiter موفق اعلام شد. Signature: ${result.signature}\nمقدار ورودی: ${result.inputAmount ?: "نامشخص"}\nمقدار خروجی: ${result.outputAmount ?: "نامشخص"}"
+                    "تراکنش در Jupiter موفق اعلام شد.\nورودی کل: $inputSol SOL\nخروجی کل: $outputToken توکن\nSignature: ${result.signature}"
                 } else {
                     "اجرای تراکنش موفق تأیید نشد: ${result.error ?: "وضعیت نامشخص"}\nSignature: ${result.signature ?: "—"}"
                 }
                 pendingOrder = null
                 pendingWalletAddress = null
+                pendingTokenDecimals = null
                 latestDecision = null
             } catch (error: Exception) {
                 val signature = lastSignedSignature
                 if (signature != null) {
                     pendingOrder = null
                     pendingWalletAddress = null
+                    pendingTokenDecimals = null
                     latestDecision = null
                     statusView.text = "وضعیت ارسال قطعی نیست: ${error.message ?: "خطای نامشخص"}\nSignature: $signature\nقبل از هر اقدام دوباره، این Signature را در Solscan بررسی کن."
                 } else {
