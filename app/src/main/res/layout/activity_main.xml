@@ -242,6 +242,20 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/open_wallet_connect"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_agent_button"
+                    android:text="اتصال کیف پول سولانا"
+                    android:textColor="#17130A"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true" />
+
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
