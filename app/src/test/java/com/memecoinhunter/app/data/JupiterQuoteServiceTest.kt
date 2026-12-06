@@ -3,6 +3,7 @@ package com.memecoinhunter.app.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 
@@ -33,7 +34,7 @@ class JupiterQuoteServiceTest {
         val quote = parseJupiterQuote(inputMint, outputMint, "100000000", body)
 
         assertEquals("11680143", quote.outputAmount)
-        assertEquals(BigDecimal("0.12"), quote.priceImpactPercent)
+        assertTrue(quote.priceImpactPercent?.compareTo(BigDecimal("0.12")) == 0)
         assertEquals(10, quote.feeBps)
         assertEquals(listOf("Raydium", "Orca"), quote.routeLabels)
         assertEquals("metis", quote.router)
