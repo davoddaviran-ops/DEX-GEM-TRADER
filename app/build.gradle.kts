@@ -27,7 +27,7 @@ val reownProjectId = providers.gradleProperty("REOWN_PROJECT_ID")
 
 android {
     namespace = "com.memecoinhunter.app"
-    compileSdk = 36
+    compileSdk = 37
 
     lint {
         checkReleaseBuilds = false
