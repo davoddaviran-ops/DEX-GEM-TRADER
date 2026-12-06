@@ -217,6 +217,15 @@ class TradeActivity : AppCompatActivity() {
 
     private fun canSignCurrentOrder(): Boolean {
         val order = pendingOrder ?: return false
+        if (tokenMintInput.text.toString().trim() != order.outputMint) return false
+        val currentAmount = runCatching {
+            BigDecimal(solAmountInput.text.toString().trim())
+                .movePointRight(9)
+                .setScale(0, RoundingMode.UNNECESSARY)
+                .toBigIntegerExact()
+                .toString()
+        }.getOrNull() ?: return false
+        if (currentAmount != order.inputAmount) return false
         val impact = order.priceImpactPercent ?: return false
         val feeBps = order.feeBps ?: return false
         val slippageBps = order.slippageBps ?: return false
@@ -240,6 +249,13 @@ class TradeActivity : AppCompatActivity() {
         statusView.text = "در حال بررسی اعتبار سفارش روی شبکهٔ اصلی…"
         lifecycleScope.launch {
             try {
+                val activeSession = PhantomSessionStore(this@TradeActivity).load()
+                    ?: throw IllegalStateException("نشست امن Phantom موجود نیست؛ دوباره متصل شو.")
+                val activeAddress = activeSession.publicAddress
+                activeSession.dappSecretKey.fill(0)
+                require(activeAddress == pendingWalletAddress) {
+                    "کیف پول فعال با کیف پول سفارش مطابقت ندارد؛ سفارش تازه بساز."
+                }
                 withContext(Dispatchers.IO) { ensureOrderFresh(order) }
                 val unsignedBytes = Base64.decode(order.transactionBase64, Base64.DEFAULT)
                 val unsignedBase58 = PhantomDeepLinkConnector.encodeBase58(unsignedBytes)
