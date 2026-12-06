@@ -65,7 +65,7 @@ android {
         targetSdk = 36
         versionCode = 52
         versionName = "2.43"
-        buildConfigField("String", "REOWN_PROJECT_ID", "\\\"$reownProjectId\\\"")
+        buildConfigField("String", "REOWN_PROJECT_ID", "\"$reownProjectId\"")
 
         vectorDrawables {
             useSupportLibrary = true
