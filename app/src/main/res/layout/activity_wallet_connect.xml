@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#080A0F"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/wallet_back_button"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:text="‹  بازگشت"
+        android:textColor="#D6AD55"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="اتصال کیف پول سولانا"
+        android:textColor="#F5F2EA"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="اتصال غیرامانی برای شناسایی آدرس عمومی. این نسخه هیچ سفارش خرید یا فروشی ارسال نمی‌کند."
+        android:textColor="#AAB6C5"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/wallet_config_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:padding="12dp"
+        android:background="#292316"
+        android:textColor="#F2C66D"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <com.reown.appkit.ui.AppKitView
+        android:id="@+id/wallet_appkit_view"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:layout_gravity="center_horizontal"
+        app:open_network_select="false" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="قفل امنیتی فعال است: امضای تراکنش، ارسال تراکنش و معامله خودکار غیرفعال هستند."
+        android:textColor="#77DDB0"
+        android:textSize="11sp" />
+</LinearLayout>
