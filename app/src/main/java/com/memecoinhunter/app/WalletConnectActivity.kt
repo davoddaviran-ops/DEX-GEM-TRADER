@@ -154,7 +154,7 @@ class WalletConnectActivity : AppCompatActivity() {
     private fun restoreSavedPhantomAddress() {
         val address = getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
             .getString(PHANTOM_ADDRESS_KEY, null)
-            ?.takeIf { it.length in 32..44 && it.all(Char::isLetterOrDigit) }
+            ?.takeIf { it.length in 32..44 && it.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) } }
             ?: return
         showPhantomAddress(address, newlyConnected = false)
     }
