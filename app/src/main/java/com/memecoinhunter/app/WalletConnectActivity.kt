@@ -83,7 +83,6 @@ class WalletConnectActivity : AppCompatActivity() {
             val appKitView = findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).inflate() as AppKitView
             appKitView.setOnCloseModal { refreshWalletInfo() }
             handleWalletDeepLink(intent)
-            handlePhantomDeepLink(intent)
         }.onFailure { error ->
             showWalletSetupError("راه‌اندازی رابط کیف پول ناموفق بود: ${error.message ?: "خطای نامشخص"}")
         }
