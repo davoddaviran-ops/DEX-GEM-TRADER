@@ -75,6 +75,9 @@ class TradeActivity : AppCompatActivity() {
         }
         orderButton.setOnClickListener { prepareOrder() }
         signButton.setOnClickListener { requestWalletSignature() }
+        intent.getStringExtra(EXTRA_TOKEN_MINT)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { tokenMintInput.setText(it) }
         refreshWalletAndSecurityStatus()
         handleSignedCallback(intent)
     }
@@ -421,6 +424,7 @@ class TradeActivity : AppCompatActivity() {
         address?.let(::shortAddress) ?: "اعلام نشده"
 
     companion object {
+        const val EXTRA_TOKEN_MINT = "com.memecoinhunter.app.EXTRA_TOKEN_MINT"
         private val MAX_PRICE_IMPACT_PERCENT = BigDecimal("5.0")
         private const val MAX_FEE_BPS = 100
         private const val MAX_SLIPPAGE_BPS = 500
