@@ -37,6 +37,54 @@
         android:textSize="12sp" />
 
     <TextView
+        android:id="@+id/phantom_connect_button"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
+        android:background="#D6AD55"
+        android:gravity="center"
+        android:text="اتصال امن به Phantom"
+        android:textColor="#080A0F"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:id="@+id/phantom_account_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="Phantom: متصل نیست"
+        android:textColor="#D6AD55"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/phantom_public_address"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="آدرس Phantom: —"
+        android:textColor="#F5F2EA"
+        android:textSize="11sp"
+        android:textIsSelectable="true" />
+
+    <TextView
+        android:id="@+id/phantom_sol_balance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="موجودی Phantom: —"
+        android:textColor="#F5F2EA"
+        android:textSize="12sp" />
+
+    <TextView
         android:id="@+id/wallet_config_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -47,7 +95,7 @@
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <!-- Inflate AppKitView only after a Reown Project ID is confirmed. Hiding a ComposeView is not enough to prevent its ViewModel from being created. -->
+    <!-- Inflate AppKitView only after a Reown Project ID is confirmed. -->
     <ViewStub
         android:id="@+id/wallet_appkit_stub"
         android:layout="@layout/view_wallet_appkit"
