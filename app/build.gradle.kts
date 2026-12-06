@@ -21,6 +21,9 @@ val hasEnvSigning = envSigning.values.all { !it.isNullOrBlank() }
 val hasFileSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
     .all { !keystoreProps.getProperty(it).isNullOrBlank() }
 val hasValidSigningProps = hasEnvSigning || hasFileSigning
+val reownProjectId = providers.gradleProperty("REOWN_PROJECT_ID")
+    .orElse(providers.environmentVariable("REOWN_PROJECT_ID"))
+    .getOrElse("")
 
 android {
     namespace = "com.memecoinhunter.app"
@@ -62,7 +65,7 @@ android {
         targetSdk = 36
         versionCode = 52
         versionName = "2.43"
-        buildConfigField("String", "REOWN_PROJECT_ID", "\"${providers.gradleProperty(\"REOWN_PROJECT_ID\").orElse(providers.environmentVariable(\"REOWN_PROJECT_ID\")).getOrElse(\"\")}\"")
+        buildConfigField("String", "REOWN_PROJECT_ID", "\\\"$reownProjectId\\\"")
 
         vectorDrawables {
             useSupportLibrary = true
