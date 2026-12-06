@@ -131,6 +131,15 @@ class MainActivity : AppCompatActivity() {
     private var toolPageContent: LinearLayout? = null
     private var activeToolPage: String = "growth"
     private var lastCandidateCount: Int = 0
+
+    // Only candidates that pass the complete composite trade gate may enter this display list.
+    private data class ApprovedTokenUiItem(
+        val name: String,
+        val symbol: String,
+        val contractAddress: String
+    )
+    private val approvedTokensForDisplay = mutableListOf<ApprovedTokenUiItem>()
+    private var approvedTokensContainer: LinearLayout? = null
     private var latestScoredPools: List<ScoredPool> = emptyList()
     private var marketSortOrder = MarketSortOrder.SCORE
     private var minScoreFilter: Int? = null
@@ -1376,322 +1385,27 @@ class MainActivity : AppCompatActivity() {
         securityRetryViews.clear()
         securityReportViews.clear()
 
-        val candidates = scoredPools.filter { it.score != null }.take(10)
-        lastCandidateCount = candidates.size
-        signalsView?.text = candidates.size.toString()
-        signalStatusView?.text = "نامزدهای دارای امتیاز: ${candidates.size} از ${scoredPools.size} استخر"
-        homeSignalsPreviewView?.text = if (candidates.isEmpty()) {
-            "فعلاً نامزد دارای داده کافی برای امتیازدهی پیدا نشد."
-        } else {
-            "${candidates.size} نامزد بررسی بازار؛ این موارد سیگنال خرید نیستند."
+        // Raw market candidates are intentionally not exposed as trade approvals.
+        lastCandidateCount = 0
+        signalsView?.text = "0"
+        signalStatusView?.text = "فقط توکن‌های عبورکرده از بررسی کامل نمایش داده می‌شوند."
+        homeSignalsPreviewView?.text = "✕ فعلاً توکن تأییدشده‌ای وجود ندارد."
+        val empty = TextView(this).apply {
+            text = "✕  فعلاً توکن تأییدشده‌ای وجود ندارد."
+            setTextColor(Color.rgb(255, 110, 110))
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(18), dp(16), dp(18))
+            setBackgroundColor(Color.rgb(17, 23, 34))
+            gravity = android.view.Gravity.CENTER
         }
-
-        if (candidates.isEmpty()) {
-            val empty = TextView(this).apply {
-                text = "در اسکن فعلی هیچ استخری حداقل شرایط داده و نقدینگی لازم برای امتیازدهی را نداشت. برای جزئیات، بخش بازار را بررسی کنید."
-                setTextColor(Color.rgb(184, 179, 167))
-                textSize = 13f
-                setPadding(dp(16), dp(16), dp(16), dp(16))
-                setBackgroundColor(Color.rgb(17, 23, 34))
-            }
-            container.addView(empty)
-            return
-        }
-
-        for (scored in candidates) {
-            val pool = scored.pool
-            val card = MaterialCardView(this).apply {
-                radius = dp(8).toFloat()
-                cardElevation = dp(1).toFloat()
-                setCardBackgroundColor(Color.rgb(17, 23, 34))
-                useCompatPadding = true
-                setContentPadding(dp(12), dp(11), dp(12), dp(11))
-            }
-            val content = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }
-
-            val score = scored.score ?: 0
-            val header = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }
-            val summary = TextView(this).apply {
-                text = "${pool.name} (${pool.symbol})"
-                setTextColor(Color.rgb(245, 242, 234))
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }
-            header.addView(summary, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val scoreBadge = TextView(this).apply {
-                text = "$score / 100"
-                setTextColor(Color.rgb(17, 23, 34))
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-                gravity = android.view.Gravity.CENTER
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(214, 173, 85))
-                    cornerRadius = dp(7).toFloat()
-                }
-                contentDescription = "امتیاز بازار $score از ۱۰۰"
-            }
-            header.addView(scoreBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(8)
-            })
-            content.addView(header)
-
-            val scoreBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                progress = score
-                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(214, 173, 85))
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 65, 81))
-                contentDescription = "نوار امتیاز بازار"
-            }
-            content.addView(scoreBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)).apply {
-                topMargin = dp(9)
-                bottomMargin = dp(9)
-            })
-
-            val metricRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }
-            fun addSignalMetric(label: String, value: String, valueColor: Int = Color.rgb(220, 225, 232)) {
-                val cell = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(7), dp(7), dp(7), dp(7))
-                    background = GradientDrawable().apply {
-                        setColor(Color.rgb(25, 34, 48))
-                        cornerRadius = dp(6).toFloat()
-                    }
-                }
-                cell.addView(TextView(this).apply {
-                    text = label
-                    setTextColor(Color.rgb(142, 155, 173))
-                    textSize = 9f
-                })
-                cell.addView(TextView(this).apply {
-                    text = value
-                    setTextColor(valueColor)
-                    textSize = 11f
-                    setTypeface(null, Typeface.BOLD)
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-                metricRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = dp(4)
-                })
-            }
-            val priceChange = pool.priceChange1h
-            val priceText = priceChange?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "نامشخص"
-            val priceColor = when {
-                priceChange == null -> Color.rgb(142, 155, 173)
-                priceChange > 0.0 -> Color.rgb(119, 221, 176)
-                priceChange < 0.0 -> Color.rgb(255, 130, 130)
-                else -> Color.rgb(220, 225, 232)
-            }
-            addSignalMetric("تغییر ۱س", priceText, priceColor)
-            addSignalMetric("نقدینگی", pool.liquidityUsd?.let { formatUsd(it) } ?: "نامشخص")
-            addSignalMetric("حجم ۱س", pool.volume1hUsd?.let { formatUsd(it) } ?: "نامشخص")
-            content.addView(metricRow)
-
-            val safetyLabel = TextView(this).apply {
-                text = "امنیت: تأییدنشده  •  خرید مسدود"
-                setTextColor(Color.rgb(255, 190, 90))
-                textSize = 11f
-                setPadding(0, dp(5), 0, dp(2))
-            }
-            content.addView(safetyLabel)
-            addWatchlistControl(pool.tokenAddress, content)
-            scoredPoolsByToken[pool.tokenAddress] = scored
-
-            val expand = TextView(this).apply {
-                text = "نمایش جزئیات بازار و بررسی امنیت  ▾"
-                setTextColor(Color.rgb(214, 173, 85))
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(8), 0, dp(4))
-                isClickable = true
-                isFocusable = true
-            }
-            val detailsPanel = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
-                setPadding(0, dp(6), 0, 0)
-            }
-
-            val details = TextView(this).apply {
-                val priceChange = pool.priceChange1h?.let {
-                    String.format(Locale.US, "%.2f%%", it)
-                } ?: "نامشخص"
-                val traders = pool.uniqueTraders1h?.toString() ?: "نامشخص"
-                val buyers = pool.buyers1h?.toString() ?: "نامشخص"
-                val sellers = pool.sellers1h?.toString() ?: "نامشخص"
-                text = "وضعیت: نامزد بررسی بازار — نه سیگنال خرید\n" +
-                    "امتیاز حرکت بازار: ${scored.score ?: 0} / 100\n" +
-                    "کامل بودن داده‌های بازار: ${scored.completeness}%\n" +
-                    "تغییر قیمت یک‌ساعته: $priceChange\n" +
-                    "معامله‌گران یکتا: $traders | خریدار: $buyers | فروشنده: $sellers\n" +
-                    "DEX: ${pool.dex}\n" +
-                    "آدرس توکن: ${pool.tokenAddress}"
-                setTextColor(Color.rgb(220, 225, 232))
-                textSize = 12f
-                setLineSpacing(dp(4).toFloat(), 1f)
-            }
-            detailsPanel.addView(details)
-
-            val detailSectionTitle = TextView(this).apply {
-                text = "نمای دقیق بازار"
-                setTextColor(Color.rgb(214, 173, 85))
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(12), 0, dp(7))
-            }
-            detailsPanel.addView(detailSectionTitle)
-
-            val detailMetrics = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }
-            fun addDetailMetric(label: String, value: String) {
-                val metric = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    background = GradientDrawable().apply {
-                        setColor(Color.rgb(25, 34, 48))
-                        cornerRadius = dp(7).toFloat()
-                        setStroke(dp(1), Color.rgb(48, 59, 76))
-                    }
-                }
-                metric.addView(TextView(this).apply {
-                    text = label
-                    setTextColor(Color.rgb(142, 155, 173))
-                    textSize = 10f
-                })
-                metric.addView(TextView(this).apply {
-                    text = value
-                    setTextColor(Color.rgb(245, 242, 234))
-                    textSize = 12f
-                    setTypeface(null, Typeface.BOLD)
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-                detailMetrics.addView(metric, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = dp(5)
-                })
-            }
-            addDetailMetric("قیمت توکن", pool.priceUsd?.let { formatUsd(it) } ?: "نامشخص")
-            addDetailMetric("خریداران ۱س", pool.buyers1h?.toString() ?: "نامشخص")
-            addDetailMetric("فروشندگان ۱س", pool.sellers1h?.toString() ?: "نامشخص")
-            detailsPanel.addView(detailMetrics)
-
-            val explorerActions = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(0, dp(9), 0, dp(2))
-            }
-            fun createDetailAction(label: String, action: () -> Unit): TextView =
-                TextView(this).apply {
-                    text = label
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(Color.rgb(214, 173, 85))
-                    textSize = 11f
-                    setTypeface(null, Typeface.BOLD)
-                    setPadding(dp(10), dp(9), dp(10), dp(9))
-                    background = GradientDrawable().apply {
-                        setColor(Color.rgb(25, 34, 48))
-                        cornerRadius = dp(7).toFloat()
-                        setStroke(dp(1), Color.rgb(90, 75, 48))
-                    }
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { action() }
-                }
-            explorerActions.addView(createDetailAction("کپی آدرس توکن") {
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Solana token address", pool.tokenAddress))
-                android.widget.Toast.makeText(this, "آدرس توکن کپی شد.", android.widget.Toast.LENGTH_SHORT).show()
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(5)
-            })
-            explorerActions.addView(createDetailAction("مشاهده در Solscan") {
-                runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://solscan.io/token/${pool.tokenAddress}")))
-                }.onFailure {
-                    android.widget.Toast.makeText(this, "مرورگر در دسترس نیست.", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            detailsPanel.addView(explorerActions)
-
-            val tierView = TextView(this).apply {
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(8), 0, dp(4))
-            }
-            detailsPanel.addView(tierView)
-            candidateTierViews.getOrPut(pool.tokenAddress) { mutableListOf() }.add(tierView)
-            updateCandidateTier(pool.tokenAddress)
-
-            val security = TextView(this).apply {
-                text = "GoPlus: در انتظار بررسی\nNOT VERIFIED — BLOCK BUY"
-                setTextColor(Color.rgb(255, 190, 90))
-                textSize = 12f
-                setPadding(0, dp(8), 0, 0)
-            }
-            detailsPanel.addView(security)
-            addSecurityRetryControl(pool.tokenAddress, detailsPanel)
-            addSecurityReportControl(pool.tokenAddress, detailsPanel)
-            securityStatusViews.getOrPut(pool.tokenAddress) { mutableListOf() }.add(security)
-
-            expand.setOnClickListener {
-                val show = detailsPanel.visibility != View.VISIBLE
-                detailsPanel.visibility = if (show) View.VISIBLE else View.GONE
-                expand.text = if (show) "بستن جزئیات  ▴" else "نمایش جزئیات بازار و بررسی امنیت  ▾"
-            }
-            content.addView(expand)
-            content.addView(detailsPanel)
-            card.addView(content)
-
-            val params = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            params.bottomMargin = dp(8)
-            container.addView(card, params)
-        }
+        container.addView(empty)
     }
 
     private fun renderMarket(data: JSONObject) {
-        val container = marketListContainer ?: return
-        container.removeAllViews()
-        addMarketWatchlistFilter()
-
-        val pools = data.optJSONArray("pools") ?: JSONArray()
-
-        if (pools.length() == 0) {
-            marketStatusView?.text = "داده‌ای برای نمایش دریافت نشد."
-            return
-        }
-
-        for (i in 0 until pools.length()) {
-            val pool = pools.optJSONObject(i) ?: continue
-            addMarketCard(pool)
-        }
-
-        val source = data.optString("source", "نامشخص")
-        val fetchedAt = data.optString("fetched_at", "نامشخص")
-        val invalid = data.optInt("invalid_count", 0)
-
-        marketStatusView?.text =
-            "دریافت موفق؛ ${pools.length()} استخر بازار"
-
-        marketMetaView?.text =
-            "منبع: $source\nزمان دریافت: $fetchedAt\nرکوردهای نامعتبر: $invalid\nامتیازها فقط معیار مقدماتی بازار هستند و سیگنال خرید یا تأیید امنیت نیستند."
+        marketListContainer?.removeAllViews()
+        marketStatusView?.text = "فهرست خام بازار برای کاربر نمایش داده نمی‌شود."
+        marketMetaView?.text = "فقط توکن‌هایی در صفحه اصلی ظاهر می‌شوند که از تمام بررسی‌های امنیتی و شرایط سفارش عبور کرده باشند."
     }
 
     private fun savedMarketFreshnessText(): String {
@@ -2023,85 +1737,126 @@ class MainActivity : AppCompatActivity() {
         root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
+    private fun renderApprovedTokenSection(container: LinearLayout) {
+        container.removeAllViews()
+        val approved = approvedTokensForDisplay
+            .filter { it.contractAddress.isNotBlank() }
+            .distinctBy { it.contractAddress.lowercase(Locale.ROOT) }
+
+        if (approved.isEmpty()) {
+            container.addView(TextView(this).apply {
+                text = "✕  فعلاً توکن تأییدشده‌ای وجود ندارد."
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.rgb(255, 110, 110))
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(14), dp(18), dp(14), dp(18))
+            })
+            return
+        }
+
+        approved.forEach { token ->
+            val card = MaterialCardView(this).apply {
+                radius = dp(12).toFloat()
+                cardElevation = dp(1).toFloat()
+                setCardBackgroundColor(Color.rgb(17, 27, 41))
+                strokeWidth = dp(1)
+                strokeColor = Color.rgb(45, 105, 78)
+                setContentPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            content.addView(TextView(this).apply {
+                text = "✓  تأییدشده"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.rgb(119, 221, 176))
+            })
+            content.addView(TextView(this).apply {
+                text = "${token.name} (${token.symbol})"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(7), 0, dp(5))
+            })
+            content.addView(TextView(this).apply {
+                text = token.contractAddress
+                textSize = 10f
+                setTextColor(Color.rgb(190, 200, 212))
+                setTextIsSelectable(true)
+            })
+            content.addView(positionActionButton("کپی آدرس قرارداد") {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Solana token contract", token.contractAddress))
+                android.widget.Toast.makeText(this@MainActivity, "آدرس قرارداد کپی شد.", android.widget.Toast.LENGTH_SHORT).show()
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+            card.addView(content)
+            container.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+    }
+
     private fun renderSimpleDashboard() {
         val page = findViewById<android.widget.ScrollView>(R.id.page_home) ?: return
         val root = page.getChildAt(0) as? LinearLayout ?: return
         root.removeAllViews()
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
         root.addView(dashboardText("DEX GEM TRADER", 21f, Color.WHITE, true))
-        root.addView(dashboardText("داشبورد مدیریت ربات سولانا", 12f, Color.rgb(146, 156, 169)))
+        root.addView(dashboardText("فقط نتیجه نهایی بررسی توکن‌ها", 12f, Color.rgb(146, 156, 169)))
+
         val toggle = TextView(this).apply {
-            text = if (agentEnabled) "●  ربات روشن است  |  برای خاموش‌کردن لمس کن" else "○  ربات خاموش است  |  برای روشن‌کردن لمس کن"
-            textSize = 15f
+            text = if (agentEnabled) "●  پایش روشن است" else "○  پایش خاموش است"
+            textSize = 14f
             setTypeface(null, Typeface.BOLD)
             gravity = android.view.Gravity.CENTER
             setTextColor(if (agentEnabled) Color.rgb(8, 24, 18) else Color.rgb(17, 23, 34))
-            setPadding(dp(14), dp(18), dp(14), dp(18))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             background = GradientDrawable().apply {
                 setColor(if (agentEnabled) Color.rgb(119, 221, 176) else Color.rgb(214, 173, 85))
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(12).toFloat()
             }
             isClickable = true
             isFocusable = true
             setOnClickListener { setAgentEnabled(!agentEnabled) }
         }
-        root.addView(toggle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16); bottomMargin = dp(12) })
-        val records = loadPositionRecords()
-        val items = (0 until records.length()).mapNotNull { records.optJSONObject(it) }
-        val openItems = items.filter { it.optString("status") == "OPEN" }
-        val closedItems = items.filter { it.optString("status") == "CLOSED" }
-        val realized = closedItems.sumOf { it.optDouble("realizedPnl", 0.0) }
-        val unrealized = openItems.sumOf { record -> currentPositionPrice(record.optString("tokenAddress"))?.let { price -> PositionMath.calculatePnl(record.optDouble("entryPrice"), price, record.optDouble("remainingQuantity", record.optDouble("quantity"))) } ?: 0.0 }
-        addDashboardCard(root, "پوزیشن‌های باز: ${openItems.size}", "سود/زیان باز: ${formatUsd(unrealized)}")
-        addDashboardCard(root, "توکن‌های ثبت‌شده در تاریخچه: ${closedItems.size}", "این سوابق فعلاً ثبت‌های آزمایشی داخل برنامه هستند؛ نه معاملات آن‌چین.")
-        addDashboardCard(root, "سود و ضرر", "تحقق‌یافته: ${formatUsd(realized)}\nبازِ قابل محاسبه: ${formatUsd(unrealized)}\nمجموع قابل محاسبه: ${formatUsd(realized + unrealized)}")
-        val savedPhantomAddress = getSharedPreferences("phantom_read_only_account", MODE_PRIVATE)
-            .getString("public_address", null)
-            ?.takeIf { address ->
-                address.length in 32..44 &&
-                    address.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) }
+        root.addView(toggle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(10) })
+
+        val scanButton = positionActionButton("اجرای اسکن") {
+            if (agentEnabled) refreshMarketOnly() else setAgentEnabled(true)
+        }
+        root.addView(scanButton, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        refreshView = scanButton
+
+        val sectionTitle = dashboardText("توکن‌های تأییدشده", 16f, Color.WHITE, true)
+        root.addView(sectionTitle, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        val approvedContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(12, 17, 25))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(43, 59, 77))
             }
-        val walletSummary = savedPhantomAddress?.let { address ->
-            "کیف پول: Phantom\nوضعیت: آدرس عمومی ذخیره شده؛ نشست فعال تأیید نشده\nآدرس: ${address.take(8)}…${address.takeLast(8)}\nبرای مشاهده موجودی به صفحه اتصال کیف پول برو."
-        } ?: "وضعیت: کیف پول متصل نیست\nموجودی: پس از اتصال کیف پول قابل دریافت است."
-        addDashboardCard(root, "کیف پول", walletSummary, Color.rgb(119, 221, 176))
-        root.addView(positionActionButton("اتصال کیف پول سولانا") {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        root.addView(approvedContainer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        approvedTokensContainer = approvedContainer
+        renderApprovedTokenSection(approvedContainer)
+
+        root.addView(positionActionButton("اتصال کیف پول Phantom") {
             startActivity(Intent(this, WalletConnectActivity::class.java))
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        val watchlistSummary = if (watchedTokens.isEmpty()) "هنوز توکنی ذخیره نشده است. از صفحه بازار می‌توانی توکن‌های موردنظر را به واچ‌لیست اضافه کنی." else "تعداد توکن‌های ذخیره‌شده: ${watchedTokens.size}\nفیلتر واچ‌لیست در بازار: ${if (watchlistOnly) "فعال" else "غیرفعال"}\nهشدارهای اختصاصی واچ‌لیست: ${if (watchlistAlertsOnly) "فعال" else "غیرفعال"}"
-        addDashboardCard(root, "واچ‌لیست شخصی: ${watchedTokens.size} توکن", watchlistSummary)
-        val watchlistPools = latestScoredPools
-            .filter { watchedTokens.contains(it.pool.tokenAddress) }
-            .distinctBy { it.pool.tokenAddress }
-        val scoredWatchlistPools = watchlistPools
-            .filter { it.score != null }
-            .sortedByDescending { it.score ?: -1 }
-        val watchlistRadarSummary = when {
-            watchedTokens.isEmpty() ->
-                "برای فعال شدن رادار، ابتدا چند توکن را از صفحه بازار ذخیره کن."
-            latestScoredPools.isEmpty() ->
-                "هنوز داده‌ای از بازار در نشست فعلی دریافت نشده است.\n" + savedMarketFreshnessText() +
-                    "\nپس از اسکن موفق، وضعیت آدرس‌های ذخیره‌شده با داده تازه مقایسه می‌شود."
-            else -> buildString {
-                append(savedMarketFreshnessText())
-                append("\n")
-                append("آدرس‌های واچ‌لیست: ${watchedTokens.size}\n")
-                append("توکن‌های پیدا‌شده در فهرست آخرین دریافت: ${watchlistPools.size}\n")
-                append("دارای امتیاز قابل محاسبه: ${scoredWatchlistPools.size}\n")
-                append("بدون امتیاز کافی: ${watchlistPools.size - scoredWatchlistPools.size}\n")
-                append("در فهرست آخرین دریافت دیده‌نشده: ${(watchedTokens.size - watchlistPools.size).coerceAtLeast(0)}")
-                if (scoredWatchlistPools.isNotEmpty()) {
-                    append("\nبرترین امتیازهای فعلی: ")
-                    append(scoredWatchlistPools.take(3).joinToString("، ") { "${it.pool.symbol} (${it.score}/100)" })
-                }
-                append("\nعدم مشاهده در آخرین فهرست به معنی حذف توکن از شبکه نیست؛ فقط در داده دریافتی فعلی دیده نشده است.")
-            }
-        }
-        addDashboardCard(root, "رادار زنده واچ‌لیست", watchlistRadarSummary, Color.rgb(93, 164, 220))
-        addDashboardCard(root, "وضعیت پایش", if (agentEnabled) "پایش بازار فعال است؛ فقط داده‌خوانی و تحلیل انجام می‌شود." else "پایش متوقف است. خریدوفروش و امضای تراکنش در این نسخه قفل است.", if (agentEnabled) Color.rgb(119, 221, 176) else Color.rgb(255, 190, 90))
-        root.addView(positionActionButton("مشاهده پوزیشن‌های باز") { openToolPage("positions") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        root.addView(positionActionButton("مشاهده توکن‌های معامله‌شده / تاریخچه") { openToolPage("history") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        root.addView(positionActionButton("مشاهده کیف پول") { openToolPage("wallet") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        root.addView(dashboardText(
+            if (agentEnabled) "پایش بازار فعال است؛ هیچ نامزد تأییدنشده‌ای در این صفحه نمایش داده نمی‌شود."
+            else "برای شروع پایش، دکمه اجرای اسکن را بزن.",
+            11f,
+            Color.rgb(146, 156, 169)
+        ))
+        root.addView(positionActionButton("پوزیشن‌ها و سوابق") { openToolPage("positions") },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(8) })
+        root.addView(positionActionButton("کیف پول") { openToolPage("wallet") },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun openToolPage(page: String) {
