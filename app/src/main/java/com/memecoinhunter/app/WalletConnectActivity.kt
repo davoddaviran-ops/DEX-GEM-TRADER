@@ -21,6 +21,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class WalletConnectActivity : AppCompatActivity() {
+    companion object {
+        private const val PHANTOM_PREFS = "phantom_read_only_account"
+        private const val PHANTOM_ADDRESS_KEY = "public_address"
+    }
+
     private var appKitRegistered = false
     private var walletRefreshJob: Job? = null
     private var phantomBalanceJob: Job? = null
@@ -30,6 +35,15 @@ class WalletConnectActivity : AppCompatActivity() {
         setContentView(R.layout.activity_wallet_connect)
 
         findViewById<TextView>(R.id.wallet_back_button).setOnClickListener { finish() }
+        restoreSavedPhantomAddress()
+        findViewById<TextView>(R.id.phantom_clear_button).setOnClickListener {
+            getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE).edit().remove(PHANTOM_ADDRESS_KEY).apply()
+            phantomBalanceJob?.cancel()
+            findViewById<TextView>(R.id.phantom_account_status).text = "Phantom: آدرس ذخیره‌شده پاک شد"
+            findViewById<TextView>(R.id.phantom_public_address).text = "آدرس عمومی Phantom: —"
+            findViewById<TextView>(R.id.phantom_sol_balance).text = "موجودی Phantom: —"
+            findViewById<TextView>(R.id.phantom_connect_button).text = "اتصال امن به Phantom"
+        }
         findViewById<TextView>(R.id.phantom_connect_button).setOnClickListener {
             runCatching {
                 val connectUri = PhantomDeepLinkConnector.createConnectUri()
@@ -115,25 +129,11 @@ class WalletConnectActivity : AppCompatActivity() {
         runCatching {
             PhantomDeepLinkConnector.consumeCallback(uri)
         }.onSuccess { connection ->
-            findViewById<TextView>(R.id.phantom_account_status).text = "Phantom: اتصال تأیید شد"
-            findViewById<TextView>(R.id.phantom_public_address).text =
-                "آدرس عمومی Phantom: ${connection.publicAddress}"
-            findViewById<TextView>(R.id.phantom_sol_balance).text = "موجودی Phantom: در حال دریافت…"
-
-            phantomBalanceJob?.cancel()
-            phantomBalanceJob = lifecycleScope.launch {
-                val balanceText = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val lamports = fetchSolanaBalanceLamports(connection.publicAddress)
-                        val sol = BigDecimal.valueOf(lamports)
-                            .movePointLeft(9)
-                            .stripTrailingZeros()
-                            .toPlainString()
-                        "موجودی Phantom: $sol SOL"
-                    }.getOrElse { "موجودی Phantom: دریافت نشد" }
-                }
-                findViewById<TextView>(R.id.phantom_sol_balance).text = balanceText
-            }
+            getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
+                .edit()
+                .putString(PHANTOM_ADDRESS_KEY, connection.publicAddress)
+                .apply()
+            showPhantomAddress(connection.publicAddress, newlyConnected = true)
         }.onFailure { error ->
             findViewById<TextView>(R.id.phantom_account_status).text =
                 "Phantom: اتصال ناموفق — ${error.message ?: "خطای نامشخص"}"
@@ -142,6 +142,48 @@ class WalletConnectActivity : AppCompatActivity() {
                 "اتصال امن Phantom کامل نشد. در صورت انقضای درخواست، دوباره تلاش کن.",
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+
+    /**
+     * Only the public address is persisted for read-only display.
+     * The Phantom encrypted session is not retained and is never represented
+     * as a live signing authorization after the activity is reopened.
+     */
+    private fun restoreSavedPhantomAddress() {
+        val address = getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
+            .getString(PHANTOM_ADDRESS_KEY, null)
+            ?.takeIf { it.length in 32..44 && it.all(Char::isLetterOrDigit) }
+            ?: return
+        showPhantomAddress(address, newlyConnected = false)
+    }
+
+    private fun showPhantomAddress(address: String, newlyConnected: Boolean) {
+        findViewById<TextView>(R.id.phantom_account_status).text = if (newlyConnected) {
+            "Phantom: اتصال تأیید شد"
+        } else {
+            "Phantom: آدرس ذخیره‌شده؛ نشست فعال تأیید نشده"
+        }
+        findViewById<TextView>(R.id.phantom_public_address).text =
+            "آدرس عمومی Phantom: $address"
+        findViewById<TextView>(R.id.phantom_sol_balance).text = "موجودی Phantom: در حال دریافت…"
+        findViewById<TextView>(R.id.phantom_connect_button).text = "اتصال مجدد / تغییر کیف پول"
+        phantomBalanceJob?.cancel()
+        phantomBalanceJob = lifecycleScope.launch {
+            val balanceText = withContext(Dispatchers.IO) {
+                runCatching {
+                    val lamports = fetchSolanaBalanceLamports(address)
+                    val sol = BigDecimal.valueOf(lamports)
+                        .movePointLeft(9)
+                        .stripTrailingZeros()
+                        .toPlainString()
+                    "موجودی Phantom: $sol SOL"
+                }.getOrElse { "موجودی Phantom: دریافت نشد" }
+            }
+            if (!isFinishing && !isDestroyed) {
+                findViewById<TextView>(R.id.phantom_sol_balance).text = balanceText
+            }
         }
     }
 
