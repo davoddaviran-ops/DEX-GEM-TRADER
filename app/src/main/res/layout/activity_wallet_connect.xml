@@ -47,13 +47,13 @@
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <com.reown.appkit.ui.AppKitView
-        android:id="@+id/wallet_appkit_view"
+    <!-- Inflate AppKitView only after a Reown Project ID is confirmed. Hiding a ComposeView is not enough to prevent its ViewModel from being created. -->
+    <ViewStub
+        android:id="@+id/wallet_appkit_stub"
+        android:layout="@layout/view_wallet_appkit"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:layout_gravity="center_horizontal"
-        app:open_network_select="false" />
+        android:layout_marginTop="20dp" />
 
     <TextView
         android:id="@+id/wallet_account_status"
