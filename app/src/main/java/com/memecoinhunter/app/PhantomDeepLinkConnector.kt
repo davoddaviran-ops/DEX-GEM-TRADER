@@ -210,6 +210,15 @@ internal object PhantomDeepLinkConnector {
         }
     }
 
+    fun primarySignatureBase58(signedTransactionBase58: String): String {
+        val layout = parseSerializedTransaction(decodeBase58(signedTransactionBase58))
+        val signature = layout.signatures.first()
+        require(signature.any { it != 0.toByte() }) {
+            "امضای اصلی تراکنش خالی است."
+        }
+        return encodeBase58(signature)
+    }
+
     private data class SerializedTransactionLayout(
         val signatureCount: Int,
         val signatures: List<ByteArray>,
