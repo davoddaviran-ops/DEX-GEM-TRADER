@@ -168,11 +168,13 @@ class TradeActivity : AppCompatActivity() {
                         decision.reasons.forEach { append("\n• $it") }
                     }
                 }
-                approvalCheck.isEnabled = decision.verified &&
-                    order.priceImpactPercent?.let { it <= MAX_PRICE_IMPACT_PERCENT } == true &&
+                val swapLimitsPass = order.priceImpactPercent?.let { it <= MAX_PRICE_IMPACT_PERCENT } == true &&
                     order.feeBps?.let { it <= MAX_FEE_BPS } == true
+                approvalCheck.isEnabled = decision.verified && swapLimitsPass
                 if (!decision.verified) {
-                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck یا محدودیت اثر قیمت/کارمزد را پاس نکرده و امضا/ارسال مسدود است."
+                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck کامل نیست یا ریسک گزارش شده است؛ امضا/ارسال مسدود است."
+                } else if (!swapLimitsPass) {
+                    statusView.text = "امنیت توکن از فیلترها عبور کرد، اما اثر قیمت باید حداکثر ۵٪ و کارمزد حداکثر ۱٪ و هر دو مقدار مشخص باشند."
                 } else {
                     statusView.text = "سفارش آماده است. جزئیات را بررسی و تأیید کن."
                 }
