@@ -9,7 +9,9 @@ import java.util.TimeZone
 data class ApprovedTokenCandidate(
     val name: String,
     val symbol: String,
-    val contractAddress: String
+    val contractAddress: String,
+    val lastValidBlockHeight: Long?,
+    val expireAtMillis: Long?
 )
 
 /**
@@ -42,7 +44,6 @@ class ApprovedTokenScanner(
             .toList()
 
         val approved = mutableListOf<ApprovedTokenCandidate>()
-        var currentBlockHeight: Long? = null
 
         for (scored in candidates) {
             val pool = scored.pool
@@ -73,12 +74,6 @@ class ApprovedTokenScanner(
                     parseOrderExpiryMillis(expiryText) ?: continue
                 } else null
                 if (blockExpiry == null && timeExpiry == null) continue
-                if (blockExpiry != null) {
-                    if (currentBlockHeight == null) {
-                        currentBlockHeight = blockHeightService.fetchCurrentBlockHeight()
-                    }
-                    if (currentBlockHeight!! >= blockExpiry) continue
-                }
                 if (timeExpiry != null && timeExpiry <= System.currentTimeMillis() + MIN_REMAINING_ORDER_MS) {
                     continue
                 }
@@ -87,14 +82,30 @@ class ApprovedTokenScanner(
                     ApprovedTokenCandidate(
                         name = pool.name,
                         symbol = pool.symbol,
-                        contractAddress = pool.tokenAddress
+                        contractAddress = pool.tokenAddress,
+                        lastValidBlockHeight = blockExpiry,
+                        expireAtMillis = timeExpiry
                     )
                 )
             } catch (_: Exception) {
                 // Any missing, stale, malformed, or unavailable check fails closed.
             }
         }
-        return approved
+        // Re-check all quote expiries after the full scan; early quotes must not
+        // remain green merely because later candidates took time to evaluate.
+        val currentBlockHeight = if (approved.any { it.lastValidBlockHeight != null }) {
+            runCatching { blockHeightService.fetchCurrentBlockHeight() }.getOrNull()
+        } else null
+        val now = System.currentTimeMillis()
+        return approved.filter { candidate ->
+            val blockStillFresh = candidate.lastValidBlockHeight?.let { expiry ->
+                currentBlockHeight != null && currentBlockHeight < expiry
+            } ?: true
+            val timeStillFresh = candidate.expireAtMillis?.let {
+                it > now + MIN_REMAINING_ORDER_MS
+            } ?: true
+            blockStillFresh && timeStillFresh
+        }
     }
 
     companion object {
