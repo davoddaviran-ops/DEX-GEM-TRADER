@@ -132,6 +132,7 @@ class JupiterSwapService(
         require(amount.matches(Regex("[1-9][0-9]{0,19}"))) {
             "Amount must be a positive integer in token base units."
         }
+        enforceOrderRateLimit()
         val query = listOf(
             "inputMint" to inputMint,
             "outputMint" to outputMint,
@@ -205,6 +206,22 @@ class JupiterSwapService(
         }
     }
 
+    private fun enforceOrderRateLimit() {
+        synchronized(rateLock) {
+            val now = System.currentTimeMillis()
+            val waitMs = MIN_ORDER_INTERVAL_MS - (now - lastOrderAt)
+            if (lastOrderAt > 0L && waitMs > 0L) {
+                try {
+                    Thread.sleep(waitMs)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IllegalStateException("Jupiter order request interrupted.", interrupted)
+                }
+            }
+            lastOrderAt = System.currentTimeMillis()
+        }
+    }
+
     private fun isSolanaAddress(value: String): Boolean =
         value.length in 32..44 &&
             value.all { it in "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz" }
@@ -214,5 +231,8 @@ class JupiterSwapService(
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 20_000
         private const val MAX_RESPONSE_BYTES = 512 * 1024
+        private const val MIN_ORDER_INTERVAL_MS = 2_000L
+        private val rateLock = Any()
+        private var lastOrderAt = 0L
     }
 }
