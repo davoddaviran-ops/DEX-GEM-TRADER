@@ -182,6 +182,81 @@ internal object PhantomDeepLinkConnector {
         }
     }
 
+
+    /**
+     * Fail-closed integrity check: Phantom must return the exact message that was
+     * shown for signing, with the connected wallet as the first required signer.
+     */
+    fun verifySignedTransaction(
+        unsignedTransactionBase58: String,
+        signedTransactionBase58: String,
+        expectedWalletAddress: String
+    ) {
+        val unsignedBytes = decodeBase58(unsignedTransactionBase58)
+        val signedBytes = decodeBase58(signedTransactionBase58)
+        val unsignedLayout = parseSerializedTransaction(unsignedBytes)
+        val signedLayout = parseSerializedTransaction(signedBytes)
+        require(unsignedLayout.signatureCount == signedLayout.signatureCount) {
+            "تعداد امضاهای تراکنش پس از امضا تغییر کرده است."
+        }
+        require(Arrays.equals(unsignedLayout.message, signedLayout.message)) {
+            "محتوای تراکنش پس از نمایش به Phantom تغییر کرده است؛ ارسال مسدود شد."
+        }
+        require(signedLayout.signatures.any { signature -> signature.any { it != 0.toByte() } }) {
+            "امضای معتبر در تراکنش برگشتی پیدا نشد."
+        }
+        require(signedLayout.firstSigner == expectedWalletAddress) {
+            "امضاکنندهٔ اصلی تراکنش با کیف پول متصل مطابقت ندارد."
+        }
+    }
+
+    private data class SerializedTransactionLayout(
+        val signatureCount: Int,
+        val signatures: List<ByteArray>,
+        val message: ByteArray,
+        val firstSigner: String
+    )
+
+    private fun parseSerializedTransaction(bytes: ByteArray): SerializedTransactionLayout {
+        require(bytes.size in 65..1232) { "اندازهٔ تراکنش سولانا نامعتبر است." }
+        val (signatureCount, signatureCountBytes) = readShortVec(bytes, 0)
+        require(signatureCount in 1..64) { "تعداد امضاهای تراکنش نامعتبر است." }
+        val messageOffset = signatureCountBytes + signatureCount * 64
+        require(messageOffset < bytes.size) { "بخش پیام تراکنش ناقص است." }
+        val signatures = (0 until signatureCount).map { index ->
+            bytes.copyOfRange(signatureCountBytes + index * 64, signatureCountBytes + (index + 1) * 64)
+        }
+        val message = bytes.copyOfRange(messageOffset, bytes.size)
+        var cursor = if ((message[0].toInt() and 0x80) != 0) 1 else 0
+        require(message.size >= cursor + 3) { "Header پیام تراکنش ناقص است." }
+        val requiredSignatures = message[cursor].toInt() and 0xff
+        require(requiredSignatures == signatureCount) {
+            "تعداد امضاها با Header پیام تراکنش مطابقت ندارد."
+        }
+        cursor += 3
+        val (accountCount, accountCountBytes) = readShortVec(message, cursor)
+        cursor += accountCountBytes
+        require(accountCount in 1..256 && cursor + accountCount * 32 <= message.size) {
+            "فهرست حساب‌های تراکنش نامعتبر است."
+        }
+        val firstSigner = encodeBase58(message.copyOfRange(cursor, cursor + 32))
+        return SerializedTransactionLayout(signatureCount, signatures, message, firstSigner)
+    }
+
+    private fun readShortVec(bytes: ByteArray, start: Int): Pair<Int, Int> {
+        var value = 0
+        var shift = 0
+        var cursor = start
+        while (cursor < bytes.size && shift <= 14) {
+            val current = bytes[cursor].toInt() and 0xff
+            value = value or ((current and 0x7f) shl shift)
+            cursor++
+            if ((current and 0x80) == 0) return value to (cursor - start)
+            shift += 7
+        }
+        throw IllegalArgumentException("Compact length در تراکنش نامعتبر است.")
+    }
+
     fun clearSession(context: Context) {
         PhantomSessionStore(context).clear()
     }
