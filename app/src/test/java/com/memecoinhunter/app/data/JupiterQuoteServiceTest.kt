@@ -18,7 +18,7 @@ class JupiterQuoteServiceTest {
               "outputMint":"$outputMint",
               "inAmount":"100000000",
               "outAmount":"11680143",
-              "priceImpact":"0.12",
+              "priceImpactPct":"0.0012",
               "feeBps":10,
               "feeMint":"$outputMint",
               "router":"metis",
