@@ -146,12 +146,12 @@ class TradeActivity : AppCompatActivity() {
                 latestDecision = result.decision
                 pendingOrder = result.order
                 pendingWalletAddress = taker
-                pendingTokenDecimals = metadata.decimals
                 lastSignedSignature = null
                 val assessment = result.assessment
                 val rugCheck = result.rugCheck
                 val order = result.order
                 val metadata = result.tokenMetadata
+                pendingTokenDecimals = metadata.decimals
                 val decision = result.decision
                 val formattedOutput = BigDecimal(order.outputAmount)
                     .movePointLeft(metadata.decimals)
