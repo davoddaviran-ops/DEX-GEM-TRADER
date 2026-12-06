@@ -40,6 +40,7 @@ class TradeActivity : AppCompatActivity() {
     private var lastSignedSignature: String? = null
     private var pendingTokenDecimals: Int? = null
     private var busy = false
+    private var callbackInProgress = false
 
     private data class PreparedOrder(
         val assessment: com.memecoinhunter.app.data.TokenSecurityAssessment,
@@ -322,6 +323,8 @@ class TradeActivity : AppCompatActivity() {
             statusView.text = "امضا دریافت شد، اما بررسی امنیتی در این نشست معتبر نیست؛ ارسال تراکنش مسدود ماند."
             return
         }
+        if (callbackInProgress) return
+        callbackInProgress = true
         lifecycleScope.launch {
             signButton.isEnabled = false
             statusView.text = "در حال اعتبارسنجی امضا و بررسی مجدد امنیت توکن…"
@@ -400,6 +403,8 @@ class TradeActivity : AppCompatActivity() {
                     statusView.text = "امضا یا ارسال کامل نشد: ${error.message ?: "خطای نامشخص"}"
                     signButton.isEnabled = approvalCheck.isChecked && canSignCurrentOrder()
                 }
+            } finally {
+                callbackInProgress = false
             }
         }
     }
