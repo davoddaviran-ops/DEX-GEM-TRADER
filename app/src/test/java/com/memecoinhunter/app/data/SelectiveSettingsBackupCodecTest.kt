@@ -1,7 +1,7 @@
 package com.memecoinhunter.app.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,8 +98,8 @@ class SelectiveSettingsBackupCodecTest {
         assertEquals(empty, SelectiveSettingsBackupCodec.decode(
             SelectiveSettingsBackupCodec.encode(empty)
         ))
-        assertFalse(SelectiveSettingsBackupCodec.decode(
+        assertTrue(SelectiveSettingsBackupCodec.decode(
             SelectiveSettingsBackupCodec.encode(empty)
-        ).watchlistOnly.not())
+        ).watchlistOnly)
     }
 }
