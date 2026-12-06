@@ -78,15 +78,27 @@ class WalletConnectActivity : AppCompatActivity() {
             status.text = "در حال بررسی اتصال کیف پول…"
 
             try {
-                val walletInfo = withContext(Dispatchers.IO) { loadWalletInfo() }
-                if (walletInfo == null) {
+                val account = AppKit.getAccount()
+                if (
+                    account == null ||
+                    account.chain.chainNamespace != "solana" ||
+                    account.chain.chainReference != "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+                ) {
                     status.text = "هنوز کیف پول سولانا متصل نشده است."
                     addressView.text = "آدرس عمومی: —"
                     balanceView.text = "موجودی SOL: —"
                 } else {
                     status.text = "کیف پول سولانا متصل است"
-                    addressView.text = "آدرس عمومی: ${walletInfo.address}"
-                    balanceView.text = walletInfo.balanceText
+                    addressView.text = "آدرس عمومی: ${account.address}"
+                    balanceView.text = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val lamports = fetchSolanaBalanceLamports(account.address)
+                            val sol = BigDecimal.valueOf(lamports).movePointLeft(9).stripTrailingZeros().toPlainString()
+                            "موجودی SOL: $sol"
+                        }.getOrElse {
+                            "موجودی SOL: دریافت نشد"
+                        }
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -100,27 +112,6 @@ class WalletConnectActivity : AppCompatActivity() {
                 ).show()
             }
         }
-    }
-
-    private fun loadWalletInfo(): WalletInfo? {
-        val account = AppKit.getAccount() ?: return null
-        val chain = account.chain
-        if (
-            chain.chainNamespace != "solana" ||
-            chain.chainReference != "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
-        ) {
-            return null
-        }
-
-        val balanceText = runCatching {
-            val lamports = fetchSolanaBalanceLamports(account.address)
-            val sol = BigDecimal.valueOf(lamports).movePointLeft(9).stripTrailingZeros().toPlainString()
-            "موجودی SOL: $sol"
-        }.getOrElse {
-            "موجودی SOL: دریافت نشد"
-        }
-
-        return WalletInfo(account.address, balanceText)
     }
 
     private fun fetchSolanaBalanceLamports(address: String): Long {
