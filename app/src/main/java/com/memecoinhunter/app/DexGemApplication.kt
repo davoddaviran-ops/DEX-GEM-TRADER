@@ -8,6 +8,14 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 class DexGemApplication : Application() {
+    @Volatile
+    var walletSdkReady: Boolean = false
+        private set
+
+    @Volatile
+    var walletSdkInitError: String? = null
+        private set
+
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
@@ -59,12 +67,19 @@ class DexGemApplication : Application() {
                 Log.e("DEX_GEM_WALLET", "Reown Core initialization failed", error.throwable)
             }
             com.reown.appkit.client.AppKit.initialize(
-                com.reown.appkit.client.Modal.Params.Init(
+                init = com.reown.appkit.client.Modal.Params.Init(
                     core = com.reown.android.CoreClient
-                )
-            ) { error ->
-                Log.e("DEX_GEM_WALLET", "Reown AppKit initialization failed", error.throwable)
-            }
+                ),
+                onSuccess = {
+                    walletSdkReady = true
+                    walletSdkInitError = null
+                    Log.i("DEX_GEM_WALLET", "Reown AppKit initialized successfully.")
+                },
+                onError = { error ->
+                    walletSdkInitError = error.throwable.message ?: error.throwable.javaClass.simpleName
+                    Log.e("DEX_GEM_WALLET", "Reown AppKit initialization failed", error.throwable)
+                }
+            )
             val solanaChain = com.reown.appkit.client.Modal.Model.Chain(
                 chainName = "Solana Mainnet",
                 chainNamespace = "solana",
