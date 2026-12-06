@@ -36,6 +36,9 @@ class WalletConnectActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.wallet_back_button).setOnClickListener { finish() }
         restoreSavedPhantomAddress()
+        findViewById<TextView>(R.id.phantom_refresh_button).setOnClickListener {
+            refreshSavedPhantomBalance()
+        }
         findViewById<TextView>(R.id.phantom_clear_button).setOnClickListener {
             getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE).edit().remove(PHANTOM_ADDRESS_KEY).apply()
             phantomBalanceJob?.cancel()
@@ -169,7 +172,27 @@ class WalletConnectActivity : AppCompatActivity() {
             "آدرس عمومی Phantom: $address"
         findViewById<TextView>(R.id.phantom_sol_balance).text = "موجودی Phantom: در حال دریافت…"
         findViewById<TextView>(R.id.phantom_connect_button).text = "اتصال مجدد / تغییر کیف پول"
+        refreshPhantomBalance(address)
+    }
+
+    private fun refreshSavedPhantomBalance() {
+        val address = getSharedPreferences(PHANTOM_PREFS, MODE_PRIVATE)
+            .getString(PHANTOM_ADDRESS_KEY, null)
+            ?.takeIf { it.length in 32..44 && it.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) } }
+        if (address == null) {
+            Toast.makeText(this, "ابتدا Phantom را متصل کن.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        refreshPhantomBalance(address)
+    }
+
+    private fun refreshPhantomBalance(address: String) {
+        val balanceView = findViewById<TextView>(R.id.phantom_sol_balance)
+        val refreshButton = findViewById<TextView>(R.id.phantom_refresh_button)
         phantomBalanceJob?.cancel()
+        balanceView.text = "موجودی Phantom: در حال تازه‌سازی…"
+        refreshButton.isEnabled = false
+        refreshButton.alpha = 0.6f
         phantomBalanceJob = lifecycleScope.launch {
             val balanceText = withContext(Dispatchers.IO) {
                 runCatching {
@@ -182,7 +205,14 @@ class WalletConnectActivity : AppCompatActivity() {
                 }.getOrElse { "موجودی Phantom: دریافت نشد" }
             }
             if (!isFinishing && !isDestroyed) {
-                findViewById<TextView>(R.id.phantom_sol_balance).text = balanceText
+                balanceView.text = balanceText
+                refreshButton.isEnabled = true
+                refreshButton.alpha = 1f
+                if (balanceText.endsWith("دریافت نشد")) {
+                    Toast.makeText(this@WalletConnectActivity, "دریافت موجودی ناموفق بود؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this@WalletConnectActivity, "موجودی SOL به‌روز شد.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
