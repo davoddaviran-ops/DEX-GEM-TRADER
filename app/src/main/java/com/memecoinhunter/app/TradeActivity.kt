@@ -166,9 +166,15 @@ class TradeActivity : AppCompatActivity() {
                     append("ورودی: $amountText SOL\n")
                     append("خروجی تقریبی: $formattedOutput توکن\n")
                     append("واحد خام: ${order.outputAmount} • اعشار: ${metadata.decimals}\n")
+                    append("حداقل خروجی پس از لغزش: $formattedMinimumOutput توکن\n")
+                    append("لغزش قیمت: ${order.slippageBps?.let { "$it bps (${BigDecimal(it).movePointLeft(2).stripTrailingZeros().toPlainString()}٪)" } ?: "نامشخص"}\n")
                     append("Price impact: ${order.priceImpactPercent?.toPlainString() ?: "نامشخص"}٪\n")
-                    append("کارمزد: ${order.feeBps?.toString() ?: "نامشخص"} bps")
-                    order.feeMint?.let { append(" • Mint: $it") }
+                    append("نرخ کل کارمزد معامله: ${order.feeBps?.toString() ?: "نامشخص"} bps")
+                    order.feeMint?.let { append(" • Fee Mint: $it") }
+                    append("\nهزینه امضای تراکنش: ${formatLamports(order.signatureFeeLamports)} SOL • پرداخت‌کننده: ${formatPayer(order.signatureFeePayer)}")
+                    append("\nهزینه اولویت شبکه: ${formatLamports(order.prioritizationFeeLamports)} SOL • پرداخت‌کننده: ${formatPayer(order.prioritizationFeePayer)}")
+                    append("\nهزینه اجاره حساب: ${formatLamports(order.rentFeeLamports)} SOL • پرداخت‌کننده: ${formatPayer(order.rentFeePayer)}")
+                    append("\nپرداخت هزینه شبکه توسط سرویس دیگر (Gasless): ${when (order.gasless) { true -> "بله"; false -> "خیر"; else -> "نامشخص" }}")
                     append("\nمسیر: ${order.routeLabels.joinToString(" → ").ifBlank { order.router ?: "نامشخص" }}")
                     append("\nRequest ID: ${order.requestId}")
                     order.lastValidBlockHeight?.let { append("\nآخرین Block Height معتبر: $it") }
@@ -384,6 +390,14 @@ class TradeActivity : AppCompatActivity() {
 
     private fun shortAddress(address: String): String =
         if (address.length > 12) "${address.take(6)}…${address.takeLast(5)}" else address
+
+    private fun formatLamports(value: Long?): String =
+        value?.let {
+            BigDecimal(it).movePointLeft(9).stripTrailingZeros().toPlainString()
+        } ?: "نامشخص"
+
+    private fun formatPayer(address: String?): String =
+        address?.let(::shortAddress) ?: "اعلام نشده"
 
     companion object {
         private val MAX_PRICE_IMPACT_PERCENT = BigDecimal("5.0")
