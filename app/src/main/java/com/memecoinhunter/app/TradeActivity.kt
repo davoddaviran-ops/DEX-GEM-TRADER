@@ -30,6 +30,7 @@ class TradeActivity : AppCompatActivity() {
     private var pendingOrder: JupiterSwapOrder? = null
     private var latestDecision: TradeSecurityDecision? = null
     private var pendingWalletAddress: String? = null
+    private var lastSignedSignature: String? = null
     private var busy = false
 
     private lateinit var tokenMintInput: EditText
@@ -128,6 +129,7 @@ class TradeActivity : AppCompatActivity() {
                 latestDecision = result.second
                 pendingOrder = result.first.third
                 pendingWalletAddress = taker
+                lastSignedSignature = null
                 val assessment = result.first.first
                 val rugCheck = result.first.second
                 val order = result.first.third
@@ -232,6 +234,8 @@ class TradeActivity : AppCompatActivity() {
                 )
                 val signedBytes = PhantomDeepLinkConnector.decodeBase58(signed.transactionBase58)
                 val signedBase64 = Base64.encodeToString(signedBytes, Base64.NO_WRAP)
+                lastSignedSignature = PhantomDeepLinkConnector.primarySignatureBase58(signed.transactionBase58)
+                statusView.text = "امضای کیف پول دریافت شد. Signature: $lastSignedSignature\nدر حال بررسی نهایی امنیت و ارسال…"
                 val latest = withContext(Dispatchers.IO) {
                     val goPlus = GoPlusSecurityService().fetchAssessment(order.outputMint)
                     val rugCheck = RugCheckSecurityService().fetchAssessment(order.outputMint)
@@ -256,7 +260,16 @@ class TradeActivity : AppCompatActivity() {
                 pendingWalletAddress = null
                 latestDecision = null
             } catch (error: Exception) {
-                statusView.text = "ارسال/تأیید تراکنش کامل نشد: ${error.message ?: "خطای نامشخص"}. قبل از تلاش دوباره وضعیت Signature را بررسی کن."
+                val signature = lastSignedSignature
+                if (signature != null) {
+                    pendingOrder = null
+                    pendingWalletAddress = null
+                    latestDecision = null
+                    statusView.text = "وضعیت ارسال قطعی نیست: ${error.message ?: "خطای نامشخص"}\nSignature: $signature\nقبل از هر اقدام دوباره، این Signature را در Solscan بررسی کن."
+                } else {
+                    statusView.text = "امضا یا ارسال کامل نشد: ${error.message ?: "خطای نامشخص"}"
+                    signButton.isEnabled = approvalCheck.isChecked && canSignCurrentOrder()
+                }
             }
         }
     }
