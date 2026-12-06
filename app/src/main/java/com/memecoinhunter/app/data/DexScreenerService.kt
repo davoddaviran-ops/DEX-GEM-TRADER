@@ -267,6 +267,11 @@ class DexScreenerService {
                             "h1",
                             allowNegative = true
                         ),
+                        priceChange24h = readNumber(
+                            change,
+                            "h24",
+                            allowNegative = true
+                        ),
                         createdAt = normalizeDexScreenerCreatedAt(
                             pair.optLong("pairCreatedAt", 0L)
                         )
