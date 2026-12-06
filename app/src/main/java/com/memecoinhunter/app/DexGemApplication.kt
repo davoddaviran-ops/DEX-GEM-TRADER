@@ -69,7 +69,7 @@ class DexGemApplication : Application() {
                 chainName = "Solana Mainnet",
                 chainNamespace = "solana",
                 chainReference = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-                requiredMethods = listOf("solana_signMessage"),
+                requiredMethods = emptyList(),
                 optionalMethods = emptyList(),
                 events = emptyList(),
                 token = com.reown.appkit.client.Modal.Model.Token(
