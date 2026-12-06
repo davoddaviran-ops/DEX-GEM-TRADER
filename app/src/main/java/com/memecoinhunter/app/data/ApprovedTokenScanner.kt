@@ -33,7 +33,8 @@ class ApprovedTokenScanner(
     ): List<ApprovedTokenCandidate> {
         require(isValidSolanaAddress(walletAddress)) { "A connected Solana wallet is required." }
         val candidates = scoredPools.asSequence()
-            .filter { it.score != null }
+            .filter { it.score != null && it.score >= MIN_MARKET_SCORE }
+            .filter { it.completeness >= MIN_MARKET_COMPLETENESS }
             .filter { it.pool.liquidityUsd?.let { value -> value.isFinite() && value >= MIN_LIQUIDITY_USD } == true }
             .filter { it.pool.volume1hUsd?.let { value -> value.isFinite() && value >= MIN_VOLUME_1H_USD } == true }
             .distinctBy { it.pool.tokenAddress }
@@ -100,6 +101,8 @@ class ApprovedTokenScanner(
         const val SOL_MINT = "So11111111111111111111111111111111111111112"
         const val SCREENING_AMOUNT_LAMPORTS = "10000000" // 0.01 SOL quote only; never executed.
         const val MAX_CANDIDATES = 5
+        private const val MIN_MARKET_SCORE = 45
+        private const val MIN_MARKET_COMPLETENESS = 60
         private const val MIN_LIQUIDITY_USD = 5_000.0
         private const val MIN_VOLUME_1H_USD = 1_000.0
         const val MAX_PRICE_IMPACT_PERCENT = 5.0
