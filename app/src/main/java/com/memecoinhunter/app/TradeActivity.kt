@@ -14,6 +14,10 @@ import com.memecoinhunter.app.data.GoPlusSecurityService
 import com.memecoinhunter.app.data.JupiterSwapOrder
 import com.memecoinhunter.app.data.JupiterSwapService
 import com.memecoinhunter.app.data.TokenSecurityAssessment
+import com.memecoinhunter.app.data.RugCheckAssessment
+import com.memecoinhunter.app.data.RugCheckSecurityService
+import com.memecoinhunter.app.data.TradeSecurityDecision
+import com.memecoinhunter.app.data.evaluateTradeSecurity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,6 +32,8 @@ class TradeActivity : AppCompatActivity() {
     private val solMint = "So11111111111111111111111111111111111111112"
     private var pendingOrder: JupiterSwapOrder? = null
     private var latestAssessment: TokenSecurityAssessment? = null
+    private var latestRugCheck: RugCheckAssessment? = null
+    private var latestDecision: TradeSecurityDecision? = null
     private var pendingWalletAddress: String? = null
     private var busy = false
 
@@ -114,24 +120,26 @@ class TradeActivity : AppCompatActivity() {
             try {
                 val result = withContext(Dispatchers.IO) {
                     val assessment = GoPlusSecurityService().fetchAssessment(outputMint)
+                    val rugCheck = RugCheckSecurityService().fetchAssessment(outputMint)
+                    val decision = evaluateTradeSecurity(assessment, rugCheck)
                     val order = JupiterSwapService().createOrder(
                         inputMint = solMint,
                         outputMint = outputMint,
                         amount = amountLamports,
                         takerAddress = taker
                     )
-                    assessment to order
+                    Triple(assessment, rugCheck, order) to decision
                 }
-                latestAssessment = result.first
-                pendingOrder = result.second
+                latestAssessment = result.first.first
+                latestRugCheck = result.first.second
+                latestDecision = result.second
+                pendingOrder = result.first.third
                 pendingWalletAddress = taker
-                val assessment = result.first
-                val order = result.second
-                val securityLine = if (assessment.buyBlocked || assessment.status != "VERIFIED") {
-                    "امنیت: ${assessment.status} — خرید مسدود"
-                } else {
-                    "امنیت: VERIFIED"
-                }
+                val assessment = result.first.first
+                val rugCheck = result.first.second
+                val order = result.first.third
+                val decision = result.second
+                val securityLine = "GoPlus: ${assessment.status}\nRugCheck: score ${rugCheck.normalizedScore}/100 • LP قفل‌شده ${rugCheck.lpLockedPercent}% • ریسک‌ها ${rugCheck.riskCount}\nنتیجه ترکیبی: ${decision.status}"
                 orderView.text = buildString {
                     append("شبکه: Solana Mainnet\n")
                     append("ورودی: $amountText SOL\n")
@@ -142,11 +150,14 @@ class TradeActivity : AppCompatActivity() {
                     append("\nمسیر: ${order.routeLabels.joinToString(" → ").ifBlank { order.router ?: "نامشخص" }}")
                     append("\nRequest ID: ${order.requestId}")
                     append("\n$securityLine")
+                    if (decision.reasons.isNotEmpty()) {
+                        append("\nدلایل مسدودسازی:")
+                        decision.reasons.forEach { append("\n• $it") }
+                    }
                 }
-                val securityVerified = !assessment.buyBlocked && assessment.status == "VERIFIED"
-                approvalCheck.isEnabled = securityVerified
-                if (!securityVerified) {
-                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما امضا و ارسال قفل است، چون امنیت توکن هنوز تأیید کامل نشده است."
+                approvalCheck.isEnabled = decision.verified
+                if (!decision.verified) {
+                    statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck شرایط لازم را پاس نکرده و امضا/ارسال مسدود است."
                 } else {
                     statusView.text = "سفارش آماده است. جزئیات را بررسی و تأیید کن."
                 }
@@ -155,6 +166,8 @@ class TradeActivity : AppCompatActivity() {
                 pendingOrder = null
                 pendingWalletAddress = null
                 latestAssessment = null
+                latestRugCheck = null
+                latestDecision = null
                 orderView.text = "سفارشی آماده نشد."
                 statusView.text = "آماده‌سازی ناموفق: ${error.message ?: "خطای نامشخص"}"
             } finally {
@@ -164,12 +177,8 @@ class TradeActivity : AppCompatActivity() {
         }
     }
 
-    private fun canSignCurrentOrder(): Boolean {
-        val assessment = latestAssessment ?: return false
-        return pendingOrder != null &&
-            assessment.status == "VERIFIED" &&
-            !assessment.buyBlocked
-    }
+    private fun canSignCurrentOrder(): Boolean =
+        pendingOrder != null && latestDecision?.verified == true
 
     private fun requestWalletSignature() {
         if (!canSignCurrentOrder()) {
@@ -225,12 +234,17 @@ class TradeActivity : AppCompatActivity() {
                 val signedBytes = PhantomDeepLinkConnector.decodeBase58(signed.transactionBase58)
                 val signedBase64 = Base64.encodeToString(signedBytes, Base64.NO_WRAP)
                 val latest = withContext(Dispatchers.IO) {
-                    GoPlusSecurityService().fetchAssessment(order.outputMint)
+                    val goPlus = GoPlusSecurityService().fetchAssessment(order.outputMint)
+                    val rugCheck = RugCheckSecurityService().fetchAssessment(order.outputMint)
+                    Triple(goPlus, rugCheck, evaluateTradeSecurity(goPlus, rugCheck))
                 }
-                latestAssessment = latest
-                if (latest.buyBlocked || latest.status != "VERIFIED") {
-                    statusView.text = "امنیت توکن در بررسی مجدد تأیید نشد؛ تراکنش به Jupiter ارسال نشد."
+                latestAssessment = latest.first
+                latestRugCheck = latest.second
+                latestDecision = latest.third
+                if (!latest.third.verified) {
+                    statusView.text = "بررسی مجدد امنیت توکن موفق به تأیید نشد؛ تراکنش به Jupiter ارسال نشد.\n${latest.third.reasons.joinToString("\n")}"
                     pendingOrder = null
+                    pendingWalletAddress = null
                     return@launch
                 }
                 val result = withContext(Dispatchers.IO) {
@@ -242,7 +256,10 @@ class TradeActivity : AppCompatActivity() {
                     "اجرای تراکنش موفق تأیید نشد: ${result.error ?: "وضعیت نامشخص"}\nSignature: ${result.signature ?: "—"}"
                 }
                 pendingOrder = null
+                pendingWalletAddress = null
                 latestAssessment = null
+                latestRugCheck = null
+                latestDecision = null
             } catch (error: Exception) {
                 statusView.text = "ارسال/تأیید تراکنش کامل نشد: ${error.message ?: "خطای نامشخص"}. قبل از تلاش دوباره وضعیت Signature را بررسی کن."
             }
