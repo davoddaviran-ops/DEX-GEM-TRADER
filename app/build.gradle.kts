@@ -62,6 +62,7 @@ android {
         targetSdk = 36
         versionCode = 52
         versionName = "2.43"
+        buildConfigField("String", "REOWN_PROJECT_ID", "\"${providers.gradleProperty(\"REOWN_PROJECT_ID\").orElse(providers.environmentVariable(\"REOWN_PROJECT_ID\")).getOrElse(\"\")}\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -86,9 +87,6 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
-    }
-    defaultConfig {
-        buildConfigField("String", "REOWN_PROJECT_ID", "\"${providers.gradleProperty(\"REOWN_PROJECT_ID\").orElse(providers.environmentVariable(\"REOWN_PROJECT_ID\")).getOrElse(\"\")}\"")
     }
     packaging {
         resources {
