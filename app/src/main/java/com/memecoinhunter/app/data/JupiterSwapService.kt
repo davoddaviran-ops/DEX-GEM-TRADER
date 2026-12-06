@@ -23,6 +23,15 @@ data class JupiterSwapOrder(
     val priceImpactPercent: BigDecimal?,
     val feeBps: Int?,
     val feeMint: String?,
+    val minimumOutputAmount: String?,
+    val slippageBps: Int?,
+    val signatureFeeLamports: Long?,
+    val signatureFeePayer: String?,
+    val prioritizationFeeLamports: Long?,
+    val prioritizationFeePayer: String?,
+    val rentFeeLamports: Long?,
+    val rentFeePayer: String?,
+    val gasless: Boolean?,
     val routeLabels: List<String>,
     val router: String?,
     val lastValidBlockHeight: Long?,
@@ -84,6 +93,24 @@ internal fun parseJupiterSwapOrder(
         root.optInt("feeBps", -1).takeIf { it >= 0 }
     } else null
     val feeMint = root.optString("feeMint").takeIf { it.isNotBlank() && it != "null" }
+    val minimumOutput = root.optString("otherAmountThreshold")
+        .takeIf { it.matches(Regex("[1-9][0-9]*")) }
+        ?.takeIf { runCatching { java.math.BigInteger(it) <= java.math.BigInteger(outAmount) }.getOrDefault(false) }
+    val slippageBps = root.opt("slippageBps").let { value ->
+        when (value) {
+            is Number -> runCatching { BigDecimal(value.toString()).intValueExact() }.getOrNull()
+            is String -> value.toIntOrNull()
+            else -> null
+        }
+    }?.takeIf { it in 0..10_000 }
+    fun nonNegativeLamports(key: String): Long? = when (val value = root.opt(key)) {
+        is Number -> runCatching { BigDecimal(value.toString()).longValueExact() }.getOrNull()
+        is String -> value.toLongOrNull()
+        else -> null
+    }?.takeIf { it >= 0L }
+    fun optionalAddress(key: String): String? =
+        root.optString(key).takeIf { it.isNotBlank() && it != "null" }
+    val gasless = root.opt("gasless") as? Boolean
     val routeLabels = root.optJSONArray("routePlan")?.let { routes ->
         (0 until routes.length()).mapNotNull { index ->
             routes.optJSONObject(index)?.optJSONObject("swapInfo")?.optString("label")
@@ -101,6 +128,15 @@ internal fun parseJupiterSwapOrder(
         priceImpactPercent = impact,
         feeBps = feeBps,
         feeMint = feeMint,
+        minimumOutputAmount = minimumOutput,
+        slippageBps = slippageBps,
+        signatureFeeLamports = nonNegativeLamports("signatureFeeLamports"),
+        signatureFeePayer = optionalAddress("signatureFeePayer"),
+        prioritizationFeeLamports = nonNegativeLamports("prioritizationFeeLamports"),
+        prioritizationFeePayer = optionalAddress("prioritizationFeePayer"),
+        rentFeeLamports = nonNegativeLamports("rentFeeLamports"),
+        rentFeePayer = optionalAddress("rentFeePayer"),
+        gasless = gasless,
         routeLabels = routeLabels,
         router = root.optString("router").takeIf { it.isNotBlank() && it != "null" },
         lastValidBlockHeight = root.optLong("lastValidBlockHeight", -1L).takeIf { it > 0L },
