@@ -13,6 +13,9 @@ import com.memecoinhunter.app.data.GoPlusSecurityService
 import com.memecoinhunter.app.data.JupiterSwapOrder
 import com.memecoinhunter.app.data.JupiterSwapService
 import com.memecoinhunter.app.data.RugCheckSecurityService
+import com.memecoinhunter.app.data.RugCheckAssessment
+import com.memecoinhunter.app.data.SolanaTokenMetadata
+import com.memecoinhunter.app.data.SolanaTokenMetadataService
 import com.memecoinhunter.app.data.TradeSecurityDecision
 import com.memecoinhunter.app.data.evaluateTradeSecurity
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,14 @@ class TradeActivity : AppCompatActivity() {
     private var pendingWalletAddress: String? = null
     private var lastSignedSignature: String? = null
     private var busy = false
+
+    private data class PreparedOrder(
+        val assessment: com.memecoinhunter.app.data.TokenSecurityAssessment,
+        val rugCheck: RugCheckAssessment,
+        val order: JupiterSwapOrder,
+        val tokenMetadata: SolanaTokenMetadata,
+        val decision: TradeSecurityDecision
+    )
 
     private lateinit var tokenMintInput: EditText
     private lateinit var solAmountInput: EditText
@@ -118,27 +129,34 @@ class TradeActivity : AppCompatActivity() {
                     val assessment = GoPlusSecurityService().fetchAssessment(outputMint)
                     val rugCheck = RugCheckSecurityService().fetchAssessment(outputMint)
                     val decision = evaluateTradeSecurity(assessment, rugCheck)
+                    val tokenMetadata = SolanaTokenMetadataService().fetchTokenMetadata(outputMint)
                     val order = JupiterSwapService().createOrder(
                         inputMint = solMint,
                         outputMint = outputMint,
                         amount = amountLamports,
                         takerAddress = taker
                     )
-                    Triple(assessment, rugCheck, order) to decision
+                    PreparedOrder(assessment, rugCheck, order, tokenMetadata, decision)
                 }
-                latestDecision = result.second
-                pendingOrder = result.first.third
+                latestDecision = result.decision
+                pendingOrder = result.order
                 pendingWalletAddress = taker
                 lastSignedSignature = null
-                val assessment = result.first.first
-                val rugCheck = result.first.second
-                val order = result.first.third
-                val decision = result.second
+                val assessment = result.assessment
+                val rugCheck = result.rugCheck
+                val order = result.order
+                val metadata = result.tokenMetadata
+                val decision = result.decision
+                val formattedOutput = BigDecimal(order.outputAmount)
+                    .movePointLeft(metadata.decimals)
+                    .stripTrailingZeros()
+                    .toPlainString()
                 val securityLine = "GoPlus: ${assessment.status}\nRugCheck: score ${rugCheck.normalizedScore}/100 • LP قفل‌شده ${rugCheck.lpLockedPercent}% • ریسک‌ها ${rugCheck.riskCount}\nنتیجه ترکیبی: ${decision.status}"
                 orderView.text = buildString {
                     append("شبکه: Solana Mainnet\n")
                     append("ورودی: $amountText SOL\n")
-                    append("مقدار خروجی خام: ${order.outputAmount}\n")
+                    append("خروجی تقریبی: $formattedOutput توکن\n")
+                    append("واحد خام: ${order.outputAmount} • اعشار: ${metadata.decimals}\n")
                     append("Price impact: ${order.priceImpactPercent?.toPlainString() ?: "نامشخص"}٪\n")
                     append("کارمزد: ${order.feeBps?.toString() ?: "نامشخص"} bps")
                     order.feeMint?.let { append(" • Mint: $it") }
