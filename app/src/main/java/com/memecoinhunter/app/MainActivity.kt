@@ -232,6 +232,11 @@ class MainActivity : AppCompatActivity() {
 
 
 
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) renderSimpleDashboard()
+    }
+
     private fun showPreviousCrashReport() {
         val prefs = getSharedPreferences("dex_gem_crash_report", MODE_PRIVATE)
         val report = prefs.getString("last_crash", null) ?: return
@@ -2049,7 +2054,16 @@ class MainActivity : AppCompatActivity() {
         addDashboardCard(root, "پوزیشن‌های باز: ${openItems.size}", "سود/زیان باز: ${formatUsd(unrealized)}")
         addDashboardCard(root, "توکن‌های ثبت‌شده در تاریخچه: ${closedItems.size}", "این سوابق فعلاً ثبت‌های آزمایشی داخل برنامه هستند؛ نه معاملات آن‌چین.")
         addDashboardCard(root, "سود و ضرر", "تحقق‌یافته: ${formatUsd(realized)}\nبازِ قابل محاسبه: ${formatUsd(unrealized)}\nمجموع قابل محاسبه: ${formatUsd(realized + unrealized)}")
-        addDashboardCard(root, "کیف پول", "وضعیت: متصل نیست\nموجودی: تا اتصال رسمی کیف پول، قابل دریافت نیست.", Color.rgb(119, 221, 176))
+        val savedPhantomAddress = getSharedPreferences("phantom_read_only_account", MODE_PRIVATE)
+            .getString("public_address", null)
+            ?.takeIf { address ->
+                address.length in 32..44 &&
+                    address.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) }
+            }
+        val walletSummary = savedPhantomAddress?.let { address ->
+            "کیف پول: Phantom\\nوضعیت: آدرس عمومی ذخیره شده؛ نشست فعال تأیید نشده\\nآدرس: ${address.take(8)}…${address.takeLast(8)}\\nبرای مشاهده موجودی به صفحه اتصال کیف پول برو."
+        } ?: "وضعیت: کیف پول متصل نیست\\nموجودی: پس از اتصال کیف پول قابل دریافت است."
+        addDashboardCard(root, "کیف پول", walletSummary, Color.rgb(119, 221, 176))
         root.addView(positionActionButton("اتصال کیف پول سولانا") {
             startActivity(Intent(this, WalletConnectActivity::class.java))
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
@@ -2669,9 +2683,8 @@ class MainActivity : AppCompatActivity() {
                 renderHistoryPage()
             }
             "wallet" -> {
-                addToolCard("اتصال کیف پول", "این بخش در حال آماده‌سازی رابط اتصال امن است. اتصال واقعی MetaMask و Trust Wallet هنوز فعال نشده و هیچ آدرسی از شما دریافت نمی‌شود.")
-                addToolCard("MetaMask", "اتصال از طریق کیف پول رسمی و تأییدشده؛ بدون وارد کردن عبارت بازیابی یا کلید خصوصی در DEX GEM TRADER.\nوضعیت: در مرحله طراحی")
-                addToolCard("Trust Wallet", "اتصال از طریق کیف پول رسمی و تأییدشده؛ بدون وارد کردن عبارت بازیابی یا کلید خصوصی در DEX GEM TRADER.\nوضعیت: در مرحله طراحی")
+                addToolCard("اتصال کیف پول", "اتصال فقط‌خواندنی برای نمایش آدرس عمومی و موجودی SOL در صفحه اتصال کیف پول. پس از اتصال Phantom، خلاصه آدرس در داشبورد نیز نمایش داده می‌شود.")
+                addToolCard("MetaMask و Trust Wallet", "این دو کیف پول از طریق فهرست کامل Reown قابل انتخاب هستند؛ سازگاری و نمایش موجودی هرکدام باید جداگانه روی دستگاه واقعی آزمایش شود. اتصال تأییدنشده به‌عنوان اتصال موفق نمایش داده نمی‌شود.")
                 addToolCard("حفاظت دارایی", "کلید خصوصی و عبارت بازیابی هرگز نباید در این برنامه وارد یا ذخیره شوند. هر تراکنش احتمالی در آینده باید فقط داخل کیف پول و با تأیید صریح شما امضا شود.")
                 addToolCard("وضعیت معاملات", "مشاهده داده‌ها: فقط‌خواندنی\nامضای تراکنش: قفل\nخریدوفروش خودکار: غیرفعال\nارسال تراکنش: غیرفعال", Color.rgb(255, 190, 90))
             }
