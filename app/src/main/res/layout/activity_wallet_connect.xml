@@ -85,6 +85,20 @@
         android:textSize="12sp" />
 
     <TextView
+        android:id="@+id/phantom_clear_button"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="پاک‌کردن آدرس ذخیره‌شده"
+        android:textColor="#E6A0A0"
+        android:textSize="11sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
         android:id="@+id/wallet_config_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
