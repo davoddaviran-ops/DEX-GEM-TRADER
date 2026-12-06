@@ -10,7 +10,8 @@ data class WatchlistExportEntry(
     val priceUsd: Double? = null,
     val liquidityUsd: Double? = null,
     val volume1hUsd: Double? = null,
-    val priceChange1hPercent: Double? = null
+    val priceChange1hPercent: Double? = null,
+    val priceChange24hPercent: Double? = null
 )
 
 /** Builds spreadsheet-safe CSV without executing formulas from token metadata. */
@@ -22,7 +23,7 @@ object WatchlistCsvExport {
             .sortedBy { it.address }
         return buildString {
             append('\uFEFF')
-            appendLine("name,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd,price_change_1h_percent")
+            appendLine("name,symbol,token_address,score_0_100,price_usd,liquidity_usd,volume_1h_usd,price_change_1h_percent,price_change_24h_percent")
             rows.forEach { entry ->
                 append(csvCell(entry.name))
                 append(',')
@@ -39,6 +40,8 @@ object WatchlistCsvExport {
                 append(csvCell(entry.volume1hUsd.csvNumber()))
                 append(',')
                 append(csvNumericCell(entry.priceChange1hPercent.csvSignedNumber()))
+                append(',')
+                append(csvNumericCell(entry.priceChange24hPercent.csvSignedNumber()))
                 appendLine()
             }
         }
