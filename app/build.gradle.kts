@@ -58,10 +58,10 @@ android {
 
     defaultConfig {
         applicationId = "com.memecoinhunter.app"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 36
-        versionCode = 51
-        versionName = "2.42"
+        versionCode = 52
+        versionName = "2.43"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -85,6 +85,10 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
+    }
+    defaultConfig {
+        buildConfigField("String", "REOWN_PROJECT_ID", "\"${providers.gradleProperty(\"REOWN_PROJECT_ID\").orElse(providers.environmentVariable(\"REOWN_PROJECT_ID\")).getOrElse(\"\")}\"")
     }
     packaging {
         resources {
@@ -129,6 +133,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(platform("com.reown:android-bom:1.6.17"))
+    implementation("com.reown:android-core")
+    implementation("com.reown:sign")
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.android.material)
