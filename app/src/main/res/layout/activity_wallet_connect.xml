@@ -32,7 +32,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="اتصال غیرامانی برای شناسایی آدرس عمومی. این نسخه هیچ سفارش خرید یا فروشی ارسال نمی‌کند."
+        android:text="اتصال غیرامانی برای نمایش آدرس عمومی و موجودی SOL. این نسخه هیچ سفارش خرید یا فروشی ارسال نمی‌کند."
         android:textColor="#AAB6C5"
         android:textSize="12sp" />
 
@@ -54,6 +54,40 @@
         android:layout_marginTop="20dp"
         android:layout_gravity="center_horizontal"
         app:open_network_select="false" />
+
+    <TextView
+        android:id="@+id/wallet_account_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="هنوز کیف پول سولانا متصل نشده است."
+        android:textColor="#D6AD55"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/wallet_public_address"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="آدرس عمومی: —"
+        android:textColor="#F5F2EA"
+        android:textSize="11sp"
+        android:textIsSelectable="true" />
+
+    <TextView
+        android:id="@+id/wallet_sol_balance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="موجودی SOL: —"
+        android:textColor="#F5F2EA"
+        android:textSize="13sp" />
 
     <TextView
         android:layout_width="match_parent"
