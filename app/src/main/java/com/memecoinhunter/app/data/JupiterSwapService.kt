@@ -68,9 +68,18 @@ internal fun parseJupiterSwapOrder(
         transaction.takeLastWhile { it == '=' }.length
     require(estimatedTransactionBytes in 65..1232) { "Jupiter transaction size is invalid." }
 
-    val impact = root.optString("priceImpactPct").toBigDecimalOrNull()
+    // Current Swap API v2 reports percentage points in priceImpact.
+    // Fall back to deprecated priceImpactPct, which is a decimal ratio.
+    val currentImpact = when (val value = root.opt("priceImpact")) {
+        is Number -> value.toString().toBigDecimalOrNull()
+        is String -> value.toBigDecimalOrNull()
+        else -> null
+    }
+    val legacyImpact = root.optString("priceImpactPct").toBigDecimalOrNull()
         ?.multiply(BigDecimal("100"))
-        ?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal("100") }
+    val impact = (currentImpact ?: legacyImpact)
+        ?.abs()
+        ?.takeIf { it <= BigDecimal("100") }
     val feeBps = if (root.has("feeBps") && !root.isNull("feeBps")) {
         root.optInt("feeBps", -1).takeIf { it >= 0 }
     } else null
