@@ -1534,7 +1534,7 @@ class MainActivity : AppCompatActivity() {
                         ?: return@runCatching emptyList()
                     val publicAddress = session.publicAddress
                     session.dappSecretKey.fill(0)
-                    ApprovedTokenScanner(goPlus = goPlusSecurityService).scan(scoredPools, publicAddress)
+                    ApprovedTokenScanner().scan(scoredPools, publicAddress)
                 }.getOrElse { emptyList() }
 
                 postUi {
