@@ -46,8 +46,6 @@ android {
                     else keystoreProps.getProperty("storePassword")
                 keyAlias = if (hasEnvSigning) envSigning["keyAlias"]!!
                     else keystoreProps.getProperty("keyAlias")
-                // PKCS12 stores the private-key entry with the keystore password.
-                // Keep the separate key password only for JKS stores.
                 keyPassword = if ((System.getenv("ANDROID_KEYSTORE_TYPE") ?: "PKCS12").equals("PKCS12", ignoreCase = true)) {
                     if (hasEnvSigning) envSigning["storePassword"]!!
                     else keystoreProps.getProperty("storePassword")
@@ -63,9 +61,9 @@ android {
         applicationId = "com.memecoinhunter.app"
         minSdk = 23
         targetSdk = 36
-        versionCode = 52
-        versionName = "2.43"
-        buildConfigField("String", "REOWN_PROJECT_ID", "\"$reownProjectId\"")
+        versionCode = 53
+        versionName = "2.44"
+        buildConfigField("String", "REOWN_PROJECT_ID", "\"$reownProjectId\""
 
         vectorDrawables {
             useSupportLibrary = true
@@ -101,7 +99,6 @@ android {
             resources.pickFirsts.add("nativeMain/default/linkdata/root_package/0_.knm")
             resources.pickFirsts.add("nativeMain/default/linkdata/module")
             resources.pickFirsts.add("commonMain/default/linkdata/root_package/0_.knm")
-            resources.pickFirsts.add("commonMain/default/linkdata/module")
             resources.pickFirsts.add("commonMain/default/linkdata/package_androidx/0_androidx.knm")
             resources.merges.add("commonMain/default/manifest")
             resources.merges.add("nonJvmMain/default/manifest")
@@ -136,8 +133,8 @@ dependencies {
     implementation(platform("com.reown:android-bom:1.6.13"))
     implementation("com.reown:android-core")
     implementation("com.reown:sign")
-    // Compatibility probe: AppKit is resolved from the same Reown BOM; wallet UI wiring remains separate.
     implementation("com.reown:appkit")
+    implementation("io.github.instantwebp2p:tweetnacl-java:1.1.2")
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.android.material)
