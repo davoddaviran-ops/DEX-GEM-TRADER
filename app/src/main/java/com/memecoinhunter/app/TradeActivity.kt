@@ -141,7 +141,9 @@ class TradeActivity : AppCompatActivity() {
                     append("\nRequest ID: ${order.requestId}")
                     append("\n$securityLine")
                 }
-                if (assessment.buyBlocked || assessment.status != "VERIFIED") {
+                val securityVerified = !assessment.buyBlocked && assessment.status == "VERIFIED"
+                approvalCheck.isEnabled = securityVerified
+                if (!securityVerified) {
                     statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما امضا و ارسال قفل است، چون امنیت توکن هنوز تأیید کامل نشده است."
                 } else {
                     statusView.text = "سفارش آماده است. جزئیات را بررسی و تأیید کن."
