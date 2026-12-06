@@ -23,25 +23,35 @@ import java.net.URL
 class WalletConnectActivity : AppCompatActivity() {
     private var appKitRegistered = false
     private var walletRefreshJob: Job? = null
-
-    private data class WalletInfo(
-        val address: String,
-        val balanceText: String
-    )
+    private var phantomBalanceJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_wallet_connect)
 
         findViewById<TextView>(R.id.wallet_back_button).setOnClickListener { finish() }
+        findViewById<TextView>(R.id.phantom_connect_button).setOnClickListener {
+            runCatching {
+                val connectUri = PhantomDeepLinkConnector.createConnectUri()
+                startActivity(Intent(Intent.ACTION_VIEW, connectUri))
+            }.onFailure { error ->
+                Toast.makeText(
+                    this,
+                    "بازکردن Phantom ناموفق بود: ${error.message ?: "خطای نامشخص"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        // Handle a Phantom callback even when Reown is not configured.
+        handlePhantomDeepLink(intent)
 
         if (BuildConfig.REOWN_PROJECT_ID.isBlank()) {
             findViewById<TextView>(R.id.wallet_config_status).apply {
-                text = "اتصال کیف پول هنوز پیکربندی نشده است. شناسه پروژه Reown باید در تنظیمات امن ساخت قرار بگیرد."
+                text = "اتصال کیف پول‌های فهرست Reown هنوز پیکربندی نشده است؛ اتصال مستقل Phantom در دسترس است."
                 isVisible = true
             }
-            // Do not inflate AppKitView when configuration is absent. Its Compose ViewModel
-            // requires AppKitEngine in Koin, which is not installed without SDK initialization.
+            findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).visibility = android.view.View.GONE
             return
         }
 
@@ -73,6 +83,7 @@ class WalletConnectActivity : AppCompatActivity() {
             val appKitView = findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).inflate() as AppKitView
             appKitView.setOnCloseModal { refreshWalletInfo() }
             handleWalletDeepLink(intent)
+            handlePhantomDeepLink(intent)
         }.onFailure { error ->
             showWalletSetupError("راه‌اندازی رابط کیف پول ناموفق بود: ${error.message ?: "خطای نامشخص"}")
         }
@@ -94,7 +105,45 @@ class WalletConnectActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handlePhantomDeepLink(intent)
         handleWalletDeepLink(intent)
+    }
+
+    private fun handlePhantomDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "dexgemtrader" || uri.host != "phantom" || uri.path != "/connect") return
+
+        runCatching {
+            PhantomDeepLinkConnector.consumeCallback(uri)
+        }.onSuccess { connection ->
+            findViewById<TextView>(R.id.phantom_account_status).text = "Phantom: اتصال تأیید شد"
+            findViewById<TextView>(R.id.phantom_public_address).text =
+                "آدرس عمومی Phantom: ${connection.publicAddress}"
+            findViewById<TextView>(R.id.phantom_sol_balance).text = "موجودی Phantom: در حال دریافت…"
+
+            phantomBalanceJob?.cancel()
+            phantomBalanceJob = lifecycleScope.launch {
+                val balanceText = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val lamports = fetchSolanaBalanceLamports(connection.publicAddress)
+                        val sol = BigDecimal.valueOf(lamports)
+                            .movePointLeft(9)
+                            .stripTrailingZeros()
+                            .toPlainString()
+                        "موجودی Phantom: $sol SOL"
+                    }.getOrElse { "موجودی Phantom: دریافت نشد" }
+                }
+                findViewById<TextView>(R.id.phantom_sol_balance).text = balanceText
+            }
+        }.onFailure { error ->
+            findViewById<TextView>(R.id.phantom_account_status).text =
+                "Phantom: اتصال ناموفق — ${error.message ?: "خطای نامشخص"}"
+            Toast.makeText(
+                this,
+                "اتصال امن Phantom کامل نشد. در صورت انقضای درخواست، دوباره تلاش کن.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun refreshWalletInfo() {
@@ -195,6 +244,8 @@ class WalletConnectActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         walletRefreshJob?.cancel()
+        phantomBalanceJob?.cancel()
+        if (isFinishing) PhantomDeepLinkConnector.clearPendingKey()
         if (appKitRegistered) runCatching { AppKit.unregister() }
         super.onDestroy()
     }
