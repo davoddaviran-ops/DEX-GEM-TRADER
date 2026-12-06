@@ -85,6 +85,20 @@
         android:textSize="12sp" />
 
     <TextView
+        android:id="@+id/phantom_refresh_button"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="#292316"
+        android:gravity="center"
+        android:text="تازه‌سازی موجودی SOL"
+        android:textColor="#D6AD55"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
         android:id="@+id/phantom_clear_button"
         android:layout_width="wrap_content"
         android:layout_height="44dp"
