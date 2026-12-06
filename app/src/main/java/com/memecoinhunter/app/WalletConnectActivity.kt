@@ -39,21 +39,23 @@ class WalletConnectActivity : AppCompatActivity() {
                 text = "اتصال کیف پول هنوز پیکربندی نشده است. شناسه پروژه Reown باید در تنظیمات امن ساخت قرار بگیرد."
                 isVisible = true
             }
-            findViewById<AppKitView>(R.id.wallet_appkit_view).isVisible = false
+            // Do not inflate AppKitView when configuration is absent. Its Compose ViewModel
+            // requires AppKitEngine in Koin, which is not installed without SDK initialization.
             return
         }
 
         runCatching {
             AppKit.register(this)
             appKitRegistered = true
-            findViewById<AppKitView>(R.id.wallet_appkit_view).setOnCloseModal { refreshWalletInfo() }
+            val appKitView = findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).inflate() as AppKitView
+            appKitView.setOnCloseModal { refreshWalletInfo() }
             handleWalletDeepLink(intent)
         }.onFailure { error ->
             findViewById<TextView>(R.id.wallet_config_status).apply {
                 text = "راه‌اندازی اتصال کیف پول ناموفق بود: ${error.message ?: "خطای نامشخص"}"
                 isVisible = true
             }
-            findViewById<AppKitView>(R.id.wallet_appkit_view).isVisible = false
+            findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).visibility = android.view.View.GONE
         }
     }
 
