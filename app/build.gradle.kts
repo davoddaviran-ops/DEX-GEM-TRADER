@@ -114,10 +114,10 @@ android {
             force("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")
-            force("androidx.collection:collection:1.4.2")
+            force("androidx.collection:collection:1.5.0")
             force("androidx.annotation:annotation:1.8.1")
             force("androidx.core:core-ktx:1.8.0")
-            force("androidx.collection:collection-ktx:1.4.2")
+            force("androidx.collection:collection-ktx:1.5.0")
         }
     }
 }
