@@ -190,6 +190,7 @@ class TradeActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 pendingOrder = null
                 pendingWalletAddress = null
+                pendingTokenDecimals = null
                 latestDecision = null
                 orderView.text = "سفارشی آماده نشد."
                 statusView.text = "آماده‌سازی ناموفق: ${error.message ?: "خطای نامشخص"}"
@@ -318,6 +319,7 @@ class TradeActivity : AppCompatActivity() {
                     statusView.text = "بررسی مجدد امنیت توکن موفق به تأیید نشد؛ تراکنش به Jupiter ارسال نشد.\n${latest.third.reasons.joinToString("\n")}"
                     pendingOrder = null
                     pendingWalletAddress = null
+                    pendingTokenDecimals = null
                     return@launch
                 }
                 val result = withContext(Dispatchers.IO) {
