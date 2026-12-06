@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -44,6 +45,28 @@ class WalletConnectActivity : AppCompatActivity() {
             return
         }
 
+        lifecycleScope.launch {
+            val walletApplication = application as DexGemApplication
+            var waitedMs = 0
+            while (!walletApplication.walletSdkReady &&
+                walletApplication.walletSdkInitError == null &&
+                waitedMs < 20_000
+            ) {
+                delay(100)
+                waitedMs += 100
+            }
+
+            when {
+                walletApplication.walletSdkReady -> initializeWalletUi()
+                walletApplication.walletSdkInitError != null -> showWalletSetupError(
+                    "راه‌اندازی امن Reown ناموفق بود: ${walletApplication.walletSdkInitError}"
+                )
+                else -> showWalletSetupError("راه‌اندازی سرویس کیف پول بیش از حد طول کشید. دوباره تلاش کن.")
+            }
+        }
+    }
+
+    private fun initializeWalletUi() {
         runCatching {
             AppKit.register(this)
             appKitRegistered = true
@@ -51,12 +74,16 @@ class WalletConnectActivity : AppCompatActivity() {
             appKitView.setOnCloseModal { refreshWalletInfo() }
             handleWalletDeepLink(intent)
         }.onFailure { error ->
-            findViewById<TextView>(R.id.wallet_config_status).apply {
-                text = "راه‌اندازی اتصال کیف پول ناموفق بود: ${error.message ?: "خطای نامشخص"}"
-                isVisible = true
-            }
-            findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).visibility = android.view.View.GONE
+            showWalletSetupError("راه‌اندازی رابط کیف پول ناموفق بود: ${error.message ?: "خطای نامشخص"}")
         }
+    }
+
+    private fun showWalletSetupError(message: String) {
+        findViewById<TextView>(R.id.wallet_config_status).apply {
+            text = message
+            isVisible = true
+        }
+        findViewById<android.view.ViewStub>(R.id.wallet_appkit_stub).visibility = android.view.View.GONE
     }
 
     override fun onResume() {
