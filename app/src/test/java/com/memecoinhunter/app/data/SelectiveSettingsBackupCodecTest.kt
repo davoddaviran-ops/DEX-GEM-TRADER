@@ -72,6 +72,16 @@ class SelectiveSettingsBackupCodecTest {
     }
 
     @Test
+    fun rejectsNonStringWatchlistEntriesEvenWhenTheirDigitsLookLikeBase58() {
+        val json = JSONObject(SelectiveSettingsBackupCodec.encode(valid))
+            .put("watchlist_tokens", org.json.JSONArray().put(1111111111111111111L))
+            .toString()
+        assertThrows(IllegalArgumentException::class.java) {
+            SelectiveSettingsBackupCodec.decode(json)
+        }
+    }
+
+    @Test
     fun rejectsOutOfRangeFiltersAndOversizedInput() {
         val json = JSONObject(SelectiveSettingsBackupCodec.encode(valid))
         json.getJSONObject("market_filters").put("min_score", 999)
