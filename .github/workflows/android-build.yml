@@ -45,14 +45,20 @@ jobs:
 
       - name: Run unit tests
         timeout-minutes: 15
+        env:
+          REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Run Android lint
         timeout-minutes: 10
+        env:
+          REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
         run: ./gradlew lintDebug --stacktrace
 
       - name: Build debug APK
         timeout-minutes: 10
+        env:
+          REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload debug APK
