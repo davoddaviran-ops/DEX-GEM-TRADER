@@ -117,7 +117,6 @@ android {
             force("androidx.collection:collection:1.4.2")
             force("androidx.annotation:annotation:1.8.1")
             force("androidx.core:core-ktx:1.8.0")
-            force("androidx.lifecycle:lifecycle-runtime-ktx:2.3.1")
             force("androidx.collection:collection-ktx:1.4.2")
         }
     }
