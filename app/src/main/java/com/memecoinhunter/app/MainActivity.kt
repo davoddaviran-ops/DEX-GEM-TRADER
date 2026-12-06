@@ -2061,8 +2061,8 @@ class MainActivity : AppCompatActivity() {
                     address.all { char -> "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(char) }
             }
         val walletSummary = savedPhantomAddress?.let { address ->
-            "کیف پول: Phantom\\nوضعیت: آدرس عمومی ذخیره شده؛ نشست فعال تأیید نشده\\nآدرس: ${address.take(8)}…${address.takeLast(8)}\\nبرای مشاهده موجودی به صفحه اتصال کیف پول برو."
-        } ?: "وضعیت: کیف پول متصل نیست\\nموجودی: پس از اتصال کیف پول قابل دریافت است."
+            "کیف پول: Phantom\nوضعیت: آدرس عمومی ذخیره شده؛ نشست فعال تأیید نشده\nآدرس: ${address.take(8)}…${address.takeLast(8)}\nبرای مشاهده موجودی به صفحه اتصال کیف پول برو."
+        } ?: "وضعیت: کیف پول متصل نیست\nموجودی: پس از اتصال کیف پول قابل دریافت است."
         addDashboardCard(root, "کیف پول", walletSummary, Color.rgb(119, 221, 176))
         root.addView(positionActionButton("اتصال کیف پول سولانا") {
             startActivity(Intent(this, WalletConnectActivity::class.java))
