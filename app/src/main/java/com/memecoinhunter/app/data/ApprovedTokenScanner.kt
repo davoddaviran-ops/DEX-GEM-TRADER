@@ -127,10 +127,12 @@ class ApprovedTokenScanner(
                 val blockExpiry = order.lastValidBlockHeight
                 val expiryText = order.expireAt?.takeIf { it.isNotBlank() }
                 val timeExpiry = if (expiryText != null) {
-                    parseOrderExpiryMillis(expiryText) ?: run {
+                    val parsedExpiry = parseOrderExpiryMillis(expiryText)
+                    if (parsedExpiry == null) {
                         quoteRejected++
                         continue
                     }
+                    parsedExpiry
                 } else null
                 if (blockExpiry == null && timeExpiry == null) {
                     quoteRejected++
