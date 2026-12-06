@@ -218,6 +218,10 @@ class MainActivity : AppCompatActivity() {
             refreshMarketOnly()
         }
 
+        findViewById<TextView>(R.id.open_wallet_connect)?.setOnClickListener {
+            startActivity(Intent(this, WalletConnectActivity::class.java))
+        }
+
         renderSimpleDashboard()
         fetchData()
 
