@@ -136,6 +136,8 @@ dependencies {
     implementation(platform("com.reown:android-bom:1.6.13"))
     implementation("com.reown:android-core")
     implementation("com.reown:sign")
+    // Compatibility probe: AppKit is resolved from the same Reown BOM; wallet UI wiring remains separate.
+    implementation("com.reown:appkit")
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.android.material)
