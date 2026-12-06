@@ -29,6 +29,8 @@ import android.widget.EditText
 import android.text.InputType
 import com.memecoinhunter.app.databinding.ActivityMainBinding
 import com.memecoinhunter.app.data.DexMarketService
+import com.memecoinhunter.app.data.ApprovedTokenCandidate
+import com.memecoinhunter.app.data.ApprovedTokenScanner
 import com.memecoinhunter.app.data.DexScreenerService
 import com.memecoinhunter.app.data.DexPoolParser
 import com.memecoinhunter.app.data.DexMomentumScorer
@@ -133,13 +135,9 @@ class MainActivity : AppCompatActivity() {
     private var lastCandidateCount: Int = 0
 
     // Only candidates that pass the complete composite trade gate may enter this display list.
-    private data class ApprovedTokenUiItem(
-        val name: String,
-        val symbol: String,
-        val contractAddress: String
-    )
-    private val approvedTokensForDisplay = mutableListOf<ApprovedTokenUiItem>()
+    private val approvedTokensForDisplay = mutableListOf<ApprovedTokenCandidate>()
     private var approvedTokensContainer: LinearLayout? = null
+    private var approvedScanInProgress = false
     private var latestScoredPools: List<ScoredPool> = emptyList()
     private var marketSortOrder = MarketSortOrder.SCORE
     private var minScoreFilter: Int? = null
@@ -1454,6 +1452,9 @@ class MainActivity : AppCompatActivity() {
         marketStatusView?.text = "در حال دریافت اطلاعات از GeckoTerminal..."
         marketMetaView?.text = ""
 
+        approvedScanInProgress = true
+        approvedTokensForDisplay.clear()
+        approvedTokensContainer?.let(::renderApprovedTokenSection)
         val watchedTokenSnapshot = watchedTokens.toSet()
         val alertsForWatchlistOnly = watchlistAlertsOnly
         val enabledAlertTypesSnapshot = enabledAlertTypes.toSet()
@@ -1526,18 +1527,28 @@ class MainActivity : AppCompatActivity() {
                 saveMarketSnapshots(MarketAlertEngine.snapshot(scoredPools))
                 persistDailyReport(scoredPools, marketAlerts, watchedTokenSnapshot.size)
 
+                // A connected public Phantom address is required for a live Jupiter screening quote.
+                // The encrypted session secret is immediately cleared; the scanner never signs or sends.
+                val approvedTokens: List<ApprovedTokenCandidate> = runCatching {
+                    val session = PhantomSessionStore(applicationContext).load()
+                        ?: return@runCatching emptyList()
+                    val publicAddress = session.publicAddress
+                    session.dappSecretKey.fill(0)
+                    ApprovedTokenScanner(goPlus = goPlusSecurityService).scan(scoredPools, publicAddress)
+                }.getOrElse { emptyList() }
+
                 postUi {
                     if (generation != marketGeneration.get()) return@postUi
                     latestScoredPools = scoredPools
+                    approvedTokensForDisplay.clear()
+                    approvedTokensForDisplay.addAll(approvedTokens)
+                    approvedScanInProgress = false
                     securityStatusViews.clear()
                     securityRetryViews.clear()
                     securityReportViews.clear()
                     marketListContainer?.removeAllViews()
-                    renderSignals(scoredPools)
-                    addMarketWatchlistFilter()
-                    renderFilteredMarketCards()
                     poolListContainer?.removeAllViews()
-                    scoredPools.forEach { addLivePoolCard(it) }
+                    renderSignals(scoredPools)
                     poolView?.text = pools.size.toString()
                     statusView?.text = "● اتصال زنده بازار برقرار است"
                     val successfulAt = System.currentTimeMillis()
@@ -1549,38 +1560,18 @@ class MainActivity : AppCompatActivity() {
                     updateHomeDashboard(scoredPools, marketAlerts)
                     renderSimpleDashboard()
                     if (activeToolPage == "scanner") renderToolPage("scanner")
-                    marketStatusView?.text =
-                        (if (failedSources.isEmpty()) "دریافت موفق؛ " else "دریافت ناقص؛ ") +
-                        pools.size + " استخر یکتا؛ GeckoTerminal: " + geckoPoolCount +
-                        "؛ DEX Screener: " + dexScreenerPoolCount +
-                        "؛ منابع پاسخ‌داده: " + successfulSources.size
-                    marketMetaView?.text =
-                        "تازگی داده: $freshnessLabel\n" +
-                        "منابع پاسخ‌داده: " +
-                        (if (successfulSources.isEmpty()) "هیچ‌کدام" else successfulSources.joinToString("، ")) +
-                        "\nتعداد دریافتی: GeckoTerminal=$geckoPoolCount | DEX Screener=$dexScreenerPoolCount" +
-                        "\nمنابع ناموفق: " +
-                        (if (failedSources.isEmpty()) "هیچ‌کدام" else failedSources.joinToString(" | ")) +
-                        "\nبررسی GoPlus فقط برای حداکثر ۵ توکن برتر انجام می‌شود." +
-                        "\nآخرین دریافت موفق: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()) +
-                        "\nوضعیت خرید: NOT VERIFIED — BLOCK BUY"
-                    val topTokens = scoredPools
-                        .asSequence()
-                        .filter { it.score != null }
-                        .map { it.pool.tokenAddress }
-                        .filter { it.isNotBlank() }
-                        .distinct()
-                        .take(5)
-                        .toList()
-
-                    topTokens.forEach { tokenAddress ->
-                        requestSecurityAssessment(tokenAddress, generation)
-                    }
+                    marketStatusView?.text = "فهرست نامزدهای خام پنهان است."
+                    marketMetaView?.text = "در صفحه اصلی فقط نتیجه عبور از بررسی‌های کامل امنیتی و سفارش نمایش داده می‌شود."
                 }
                 success = true
             } catch (e: Exception) {
                 postUi {
-                    if (generation == marketGeneration.get()) showMarketError(e.message ?: e.javaClass.simpleName)
+                    if (generation == marketGeneration.get()) {
+                        approvedTokensForDisplay.clear()
+                        approvedScanInProgress = false
+                        renderSimpleDashboard()
+                        showMarketError(e.message ?: e.javaClass.simpleName)
+                    }
                 }
             } finally {
                 marketLoading.set(false)
@@ -1745,10 +1736,10 @@ class MainActivity : AppCompatActivity() {
 
         if (approved.isEmpty()) {
             container.addView(TextView(this).apply {
-                text = "✕  فعلاً توکن تأییدشده‌ای وجود ندارد."
+                text = if (approvedScanInProgress) "در حال بررسی توکن‌ها..." else "✕  فعلاً توکن تأییدشده‌ای وجود ندارد."
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.rgb(255, 110, 110))
+                setTextColor(if (approvedScanInProgress) Color.rgb(214, 173, 85) else Color.rgb(255, 110, 110))
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(14), dp(18), dp(14), dp(18))
             })
@@ -1792,6 +1783,14 @@ class MainActivity : AppCompatActivity() {
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Solana token contract", token.contractAddress))
                 android.widget.Toast.makeText(this@MainActivity, "آدرس قرارداد کپی شد.", android.widget.Toast.LENGTH_SHORT).show()
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+            card.isClickable = true
+            card.isFocusable = true
+            card.setOnClickListener {
+                startActivity(
+                    Intent(this@MainActivity, TradeActivity::class.java)
+                        .putExtra(TradeActivity.EXTRA_TOKEN_MINT, token.contractAddress)
+                )
+            }
             card.addView(content)
             container.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
@@ -1844,19 +1843,9 @@ class MainActivity : AppCompatActivity() {
         approvedTokensContainer = approvedContainer
         renderApprovedTokenSection(approvedContainer)
 
-        root.addView(positionActionButton("اتصال کیف پول Phantom") {
+        root.addView(positionActionButton("کیف پول Phantom") {
             startActivity(Intent(this, WalletConnectActivity::class.java))
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        root.addView(dashboardText(
-            if (agentEnabled) "پایش بازار فعال است؛ هیچ نامزد تأییدنشده‌ای در این صفحه نمایش داده نمی‌شود."
-            else "برای شروع پایش، دکمه اجرای اسکن را بزن.",
-            11f,
-            Color.rgb(146, 156, 169)
-        ))
-        root.addView(positionActionButton("پوزیشن‌ها و سوابق") { openToolPage("positions") },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(8) })
-        root.addView(positionActionButton("کیف پول") { openToolPage("wallet") },
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun openToolPage(page: String) {
