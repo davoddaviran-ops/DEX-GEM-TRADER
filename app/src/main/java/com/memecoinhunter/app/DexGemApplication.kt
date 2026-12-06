@@ -12,6 +12,8 @@ class DexGemApplication : Application() {
         super.onCreate()
         installCrashHandler()
 
+        initializeWalletConnect()
+
         // WorkManager auto-start is intentionally removed from the manifest because
         // it previously blocked launch on some devices. Initialize it explicitly here,
         // before MainActivity schedules periodic background monitoring.
@@ -28,6 +30,59 @@ class DexGemApplication : Application() {
                 .edit()
                 .putString("background_scheduler_error", error.javaClass.simpleName)
                 .apply()
+        }
+    }
+
+    private fun initializeWalletConnect() {
+        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()
+        if (projectId.isEmpty()) {
+            Log.w("DEX_GEM_WALLET", "Reown Project ID is not configured; wallet connection remains unavailable.")
+            return
+        }
+
+        runCatching {
+            val metadata = com.reown.android.Core.Model.AppMetaData(
+                name = "DEX GEM TRADER",
+                description = "Solana token market scanner",
+                url = "https://github.com/davoddaviran-ops/DEX-GEM-TRADER",
+                icons = emptyList(),
+                redirect = "dexgemtrader://request",
+                linkMode = false,
+                appLink = ""
+            )
+            com.reown.android.CoreClient.initialize(
+                projectId = projectId,
+                connectionType = com.reown.android.relay.ConnectionType.AUTOMATIC,
+                application = this,
+                metaData = metadata
+            ) { error ->
+                Log.e("DEX_GEM_WALLET", "Reown Core initialization failed", error.throwable)
+            }
+            com.reown.appkit.client.AppKit.initialize(
+                com.reown.appkit.client.Modal.Params.Init(
+                    core = com.reown.android.CoreClient
+                )
+            ) { error ->
+                Log.e("DEX_GEM_WALLET", "Reown AppKit initialization failed", error.throwable)
+            }
+            val solanaChain = com.reown.appkit.client.Modal.Model.Chain(
+                chainName = "Solana Mainnet",
+                chainNamespace = "solana",
+                chainReference = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+                requiredMethods = listOf("solana_signMessage"),
+                optionalMethods = emptyList(),
+                events = emptyList(),
+                token = com.reown.appkit.client.Modal.Model.Token(
+                    name = "Solana",
+                    symbol = "SOL",
+                    decimal = 9
+                ),
+                rpcUrl = "https://api.mainnet-beta.solana.com",
+                blockExplorerUrl = "https://solscan.io"
+            )
+            com.reown.appkit.client.AppKit.setChains(listOf(solanaChain))
+        }.onFailure { error ->
+            Log.e("DEX_GEM_WALLET", "Wallet connection setup failed; scanner remains available.", error)
         }
     }
 
