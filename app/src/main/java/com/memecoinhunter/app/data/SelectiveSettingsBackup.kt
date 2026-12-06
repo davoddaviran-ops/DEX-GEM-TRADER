@@ -71,7 +71,7 @@ object SelectiveSettingsBackupCodec {
         }
         try {
             val root = JSONObject(json)
-            require(root.keySet() == setOf(
+            require(root.keys().asSequence().toSet() == setOf(
                 "schema_version", "watchlist_tokens", "market_filters", "alert_settings"
             )) { "Unexpected backup fields" }
             require(root.strictInt("schema_version") == SCHEMA_VERSION) {
@@ -89,12 +89,12 @@ object SelectiveSettingsBackupCodec {
             }
 
             val filtersJson = root.getJSONObject("market_filters")
-            require(filtersJson.keySet() == setOf(
+            require(filtersJson.keys().asSequence().toSet() == setOf(
                 "sort_order", "min_score", "min_liquidity", "min_volume",
                 "max_age_hours", "watchlist_only"
             )) { "Invalid market filter fields" }
             val alertsJson = root.getJSONObject("alert_settings")
-            require(alertsJson.keySet() == setOf(
+            require(alertsJson.keys().asSequence().toSet() == setOf(
                 "watchlist_alerts_only", "enabled_alert_types"
             )) { "Invalid alert settings fields" }
 
