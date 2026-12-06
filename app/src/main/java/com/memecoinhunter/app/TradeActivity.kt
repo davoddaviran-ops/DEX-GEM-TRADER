@@ -157,6 +157,9 @@ class TradeActivity : AppCompatActivity() {
                     .movePointLeft(metadata.decimals)
                     .stripTrailingZeros()
                     .toPlainString()
+                val formattedMinimumOutput = order.minimumOutputAmount?.let { raw ->
+                    BigDecimal(raw).movePointLeft(metadata.decimals).stripTrailingZeros().toPlainString()
+                } ?: "نامشخص"
                 val securityLine = "GoPlus: ${assessment.status}\nRugCheck: score ${rugCheck.normalizedScore}/100 • LP قفل‌شده ${rugCheck.lpLockedPercent}% • ریسک‌ها ${rugCheck.riskCount}\nنتیجه ترکیبی: ${decision.status}"
                 orderView.text = buildString {
                     append("شبکه: Solana Mainnet\n")
@@ -177,12 +180,17 @@ class TradeActivity : AppCompatActivity() {
                     }
                 }
                 val swapLimitsPass = order.priceImpactPercent?.let { it <= MAX_PRICE_IMPACT_PERCENT } == true &&
-                    order.feeBps?.let { it <= MAX_FEE_BPS } == true
+                    order.feeBps?.let { it <= MAX_FEE_BPS } == true &&
+                    order.slippageBps?.let { it <= MAX_SLIPPAGE_BPS } == true &&
+                    order.minimumOutputAmount != null &&
+                    order.signatureFeeLamports != null &&
+                    order.prioritizationFeeLamports != null &&
+                    order.rentFeeLamports != null
                 approvalCheck.isEnabled = decision.verified && swapLimitsPass
                 if (!decision.verified) {
                     statusView.text = "سفارش واقعی از Jupiter دریافت شد؛ اما بررسی ترکیبی GoPlus و RugCheck کامل نیست یا ریسک گزارش شده است؛ امضا/ارسال مسدود است."
                 } else if (!swapLimitsPass) {
-                    statusView.text = "امنیت توکن از فیلترها عبور کرد، اما اثر قیمت باید حداکثر ۵٪ و کارمزد حداکثر ۱٪ و هر دو مقدار مشخص باشند."
+                    statusView.text = "قفل معامله فعال است: اثر قیمت حداکثر ۵٪، نرخ کارمزد حداکثر ۱٪، لغزش حداکثر ۵٪ و حداقل خروجی و تمام اجزای هزینه باید مشخص باشند."
                 } else {
                     statusView.text = "سفارش آماده است. جزئیات را بررسی و تأیید کن."
                 }
@@ -205,9 +213,15 @@ class TradeActivity : AppCompatActivity() {
         val order = pendingOrder ?: return false
         val impact = order.priceImpactPercent ?: return false
         val feeBps = order.feeBps ?: return false
+        val slippageBps = order.slippageBps ?: return false
         return latestDecision?.verified == true &&
             impact <= MAX_PRICE_IMPACT_PERCENT &&
-            feeBps <= MAX_FEE_BPS
+            feeBps <= MAX_FEE_BPS &&
+            slippageBps <= MAX_SLIPPAGE_BPS &&
+            order.minimumOutputAmount != null &&
+            order.signatureFeeLamports != null &&
+            order.prioritizationFeeLamports != null &&
+            order.rentFeeLamports != null
     }
 
     private fun requestWalletSignature() {
@@ -374,5 +388,6 @@ class TradeActivity : AppCompatActivity() {
     companion object {
         private val MAX_PRICE_IMPACT_PERCENT = BigDecimal("5.0")
         private const val MAX_FEE_BPS = 100
+        private const val MAX_SLIPPAGE_BPS = 500
     }
 }
