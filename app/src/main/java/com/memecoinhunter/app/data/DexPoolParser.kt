@@ -16,7 +16,7 @@ data class DexPool(
     val sellers1h: Int?,
     val uniqueTraders1h: Int?,
     val priceChange1h: Double?,
-    val priceChange24h: Double?,
+    val priceChange24h: Double? = null,
     val createdAt: String
 )
 
@@ -78,7 +78,6 @@ class DexPoolParser {
             if (!validAddress(poolAddress)) continue
 
             val poolId = pool.optString("id")
-            // The pool resource ID must identify the same Solana pool as its address field.
             if (poolId != "solana_$poolAddress") continue
 
             val networkFromId = poolId.substringBefore("_")
@@ -100,8 +99,6 @@ class DexPoolParser {
             val token = tokens[baseId] ?: continue
             val tokenAddress = token.optString("address")
             if (!validAddress(tokenAddress)) continue
-
-            // The relationship identifier and included token address must agree.
             if (baseId != "solana_$tokenAddress") continue
             if (tokenAddress == WRAPPED_SOL) continue
 
