@@ -298,7 +298,7 @@ class TradeActivity : AppCompatActivity() {
         if (address.length > 12) "${address.take(6)}…${address.takeLast(5)}" else address
 
     companion object {
-        private const val MAX_PRICE_IMPACT_PERCENT = 5.0
+        private val MAX_PRICE_IMPACT_PERCENT = BigDecimal("5.0")
         private const val MAX_FEE_BPS = 100
     }
 }
