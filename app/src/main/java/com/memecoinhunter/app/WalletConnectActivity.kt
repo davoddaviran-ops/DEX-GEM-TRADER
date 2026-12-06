@@ -35,6 +35,9 @@ class WalletConnectActivity : AppCompatActivity() {
         setContentView(R.layout.activity_wallet_connect)
 
         findViewById<TextView>(R.id.wallet_back_button).setOnClickListener { finish() }
+        findViewById<android.widget.Button>(R.id.trade_open_button).setOnClickListener {
+            startActivity(Intent(this, TradeActivity::class.java))
+        }
         restoreSavedPhantomAddress()
         findViewById<TextView>(R.id.phantom_refresh_button).setOnClickListener {
             refreshSavedPhantomBalance()
