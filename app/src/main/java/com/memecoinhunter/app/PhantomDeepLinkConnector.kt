@@ -1,5 +1,6 @@
 package com.memecoinhunter.app
 
+import android.content.Context
 import android.net.Uri
 import com.iwebpp.crypto.TweetNaclFast
 import org.json.JSONObject
@@ -7,16 +8,15 @@ import java.math.BigInteger
 import java.util.Arrays
 
 /**
- * Read-only Phantom deeplink handshake.
- *
- * The ephemeral DApp encryption key exists only in memory and is discarded after
- * the connect response is authenticated. Wallet signing and transaction methods
- * are intentionally not implemented here.
+ * Phantom mobile deeplink connect + signTransaction protocol.
+ * Wallet private keys are never requested, read, or stored by this app.
  */
 internal object PhantomDeepLinkConnector {
-    private const val REDIRECT_URI = "dexgemtrader://phantom/connect"
+    private const val CONNECT_REDIRECT_URI = "dexgemtrader://phantom/connect"
+    private const val SIGN_REDIRECT_URI = "dexgemtrader://trade/signed"
     private const val APP_URL = "https://github.com/davoddaviran-ops/DEX-GEM-TRADER"
-    private const val CONNECT_URL = "https://phantom.app/ul/v1/connect"
+    private const val CONNECT_URL = "https://phantom.com/ul/v1/connect"
+    private const val SIGN_TRANSACTION_URL = "https://phantom.com/ul/v1/signTransaction"
     private val alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     private val alphabetIndex = IntArray(128) { -1 }.also { table ->
         alphabet.forEachIndexed { index, char -> table[char.code] = index }
@@ -26,6 +26,7 @@ internal object PhantomDeepLinkConnector {
     private var pendingKeyPair: TweetNaclFast.Box.KeyPair? = null
 
     data class ConnectResult(val publicAddress: String)
+    data class SignedTransactionResult(val transactionBase58: String)
 
     @Synchronized
     fun createConnectUri(): Uri {
@@ -35,13 +36,13 @@ internal object PhantomDeepLinkConnector {
         return Uri.parse(CONNECT_URL).buildUpon()
             .appendQueryParameter("app_url", APP_URL)
             .appendQueryParameter("dapp_encryption_public_key", encodeBase58(keyPair.publicKey))
-            .appendQueryParameter("redirect_link", REDIRECT_URI)
+            .appendQueryParameter("redirect_link", CONNECT_REDIRECT_URI)
             .appendQueryParameter("cluster", "mainnet-beta")
             .build()
     }
 
     @Synchronized
-    fun consumeCallback(uri: Uri): ConnectResult {
+    fun consumeCallback(context: Context, uri: Uri): ConnectResult {
         require(uri.scheme == "dexgemtrader" && uri.host == "phantom" && uri.path == "/connect") {
             "لینک بازگشت Phantom معتبر نیست."
         }
@@ -81,23 +82,108 @@ internal object PhantomDeepLinkConnector {
             val plaintext = TweetNaclFast.Box(phantomPublicKey, keyPair.secretKey)
                 .open(encryptedData, nonce)
                 ?: throw SecurityException("اعتبارسنجی رمزنگاری پاسخ Phantom ناموفق بود.")
-            val payload = try {
-                JSONObject(String(plaintext, Charsets.UTF_8))
+            try {
+                val payload = JSONObject(String(plaintext, Charsets.UTF_8))
+                val address = payload.getString("public_key")
+                val session = payload.getString("session")
+                require(decodeBase58(address).size == 32) {
+                    "آدرس عمومی برگشتی Phantom معتبر نیست."
+                }
+                require(session.isNotBlank()) { "نشست اتصال Phantom معتبر نیست." }
+
+                PhantomSessionStore(context).save(
+                    PhantomSessionStore.Record(
+                        publicAddress = address,
+                        session = session,
+                        dappPublicKey = keyPair.publicKey.copyOf(),
+                        dappSecretKey = keyPair.secretKey.copyOf(),
+                        phantomPublicKey = phantomPublicKey.copyOf()
+                    )
+                )
+                return ConnectResult(address)
             } finally {
                 Arrays.fill(plaintext, 0)
             }
-
-            val address = payload.getString("public_key")
-            val session = payload.getString("session")
-            require(decodeBase58(address).size == 32) {
-                "آدرس عمومی برگشتی Phantom معتبر نیست."
-            }
-            require(session.isNotBlank()) { "نشست اتصال Phantom معتبر نیست." }
-
-            return ConnectResult(address)
         } finally {
             clearPendingKey()
         }
+    }
+
+    fun createSignTransactionUri(context: Context, transactionBase58: String): Uri {
+        val transactionBytes = decodeBase58(transactionBase58)
+        require(transactionBytes.size in 65..1232) { "تراکنش unsigned از نظر اندازه معتبر نیست." }
+        val record = PhantomSessionStore(context).load()
+            ?: throw IllegalStateException("نشست امن Phantom موجود نیست؛ ابتدا کیف پول را متصل کن.")
+        val nonce = TweetNaclFast.makeBoxNonce()
+        try {
+            val payload = JSONObject()
+                .put("transaction", transactionBase58)
+                .put("session", record.session)
+                .toString()
+                .toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                TweetNaclFast.Box(record.phantomPublicKey, record.dappSecretKey)
+                    .box(payload, nonce)
+            } finally {
+                Arrays.fill(payload, 0)
+            }
+            return Uri.parse(SIGN_TRANSACTION_URL).buildUpon()
+                .appendQueryParameter("dapp_encryption_public_key", encodeBase58(record.dappPublicKey))
+                .appendQueryParameter("nonce", encodeBase58(nonce))
+                .appendQueryParameter("redirect_link", SIGN_REDIRECT_URI)
+                .appendQueryParameter("payload", encodeBase58(encrypted))
+                .build()
+        } finally {
+            Arrays.fill(record.dappSecretKey, 0)
+            Arrays.fill(nonce, 0)
+        }
+    }
+
+    fun consumeSignTransactionCallback(context: Context, uri: Uri): SignedTransactionResult {
+        require(uri.scheme == "dexgemtrader" && uri.host == "trade" && uri.path == "/signed") {
+            "لینک بازگشت امضای Phantom معتبر نیست."
+        }
+        val errorCode = uri.getQueryParameter("errorCode")
+        if (!errorCode.isNullOrBlank()) {
+            throw IllegalStateException(
+                uri.getQueryParameter("errorMessage")?.take(160)
+                    ?: "امضای تراکنش در Phantom رد شد."
+            )
+        }
+        val record = PhantomSessionStore(context).load()
+            ?: throw IllegalStateException("نشست امن Phantom موجود نیست؛ دوباره متصل شو.")
+        try {
+            val nonce = decodeBase58(
+                uri.getQueryParameter("nonce")
+                    ?: throw IllegalArgumentException("Nonce پاسخ امضا موجود نیست.")
+            )
+            val encrypted = decodeBase58(
+                uri.getQueryParameter("data")
+                    ?: throw IllegalArgumentException("پاسخ امضای Phantom موجود نیست.")
+            )
+            require(nonce.size == TweetNaclFast.Box.nonceLength)
+            require(encrypted.size >= TweetNaclFast.Box.overheadLength)
+            val plaintext = TweetNaclFast.Box(record.phantomPublicKey, record.dappSecretKey)
+                .open(encrypted, nonce)
+                ?: throw SecurityException("پاسخ امضای Phantom قابل اعتبارسنجی نیست.")
+            try {
+                val signedTransaction = JSONObject(String(plaintext, Charsets.UTF_8))
+                    .getString("transaction")
+                val signedBytes = decodeBase58(signedTransaction)
+                require(signedBytes.size in 65..1232) {
+                    "تراکنش امضاشده از نظر اندازه معتبر نیست."
+                }
+                return SignedTransactionResult(signedTransaction)
+            } finally {
+                Arrays.fill(plaintext, 0)
+            }
+        } finally {
+            Arrays.fill(record.dappSecretKey, 0)
+        }
+    }
+
+    fun clearSession(context: Context) {
+        PhantomSessionStore(context).clear()
     }
 
     @Synchronized
@@ -106,7 +192,7 @@ internal object PhantomDeepLinkConnector {
         pendingKeyPair = null
     }
 
-    private fun decodeBase58(input: String): ByteArray {
+    internal fun decodeBase58(input: String): ByteArray {
         require(input.isNotEmpty()) { "Base58 value is empty." }
         var number = BigInteger.ZERO
         input.forEach { char ->
@@ -124,7 +210,7 @@ internal object PhantomDeepLinkConnector {
         return ByteArray(leadingZeros) + magnitude
     }
 
-    private fun encodeBase58(input: ByteArray): String {
+    internal fun encodeBase58(input: ByteArray): String {
         if (input.isEmpty()) return ""
         val leadingZeros = input.takeWhile { it == 0.toByte() }.size
         var number = BigInteger(1, input)
