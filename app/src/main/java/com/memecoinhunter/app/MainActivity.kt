@@ -232,11 +232,6 @@ class MainActivity : AppCompatActivity() {
 
 
 
-    override fun onResume() {
-        super.onResume()
-        if (_binding != null) renderSimpleDashboard()
-    }
-
     private fun showPreviousCrashReport() {
         val prefs = getSharedPreferences("dex_gem_crash_report", MODE_PRIVATE)
         val report = prefs.getString("last_crash", null) ?: return
@@ -1883,6 +1878,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (_binding != null) renderSimpleDashboard()
         renderSavedMarketFreshness()
         autoRefreshEnabled = agentEnabled
         mainHandler.removeCallbacks(autoRefreshRunnable)
