@@ -26,6 +26,15 @@ class JupiterSwapServiceTest {
               "priceImpact":0.12,
               "feeBps":10,
               "feeMint":"$outputMint",
+              "otherAmountThreshold":"11000000",
+              "slippageBps":50,
+              "signatureFeeLamports":5000,
+              "signatureFeePayer":"$taker",
+              "prioritizationFeeLamports":10000,
+              "prioritizationFeePayer":"$taker",
+              "rentFeeLamports":2039280,
+              "rentFeePayer":"$taker",
+              "gasless":false,
               "router":"metis",
               "transaction":"$transaction",
               "lastValidBlockHeight":123456,
@@ -41,9 +50,35 @@ class JupiterSwapServiceTest {
         assertEquals("11680143", order.outputAmount)
         assertTrue(order.priceImpactPercent?.compareTo(BigDecimal("0.12")) == 0)
         assertEquals(10, order.feeBps)
+        assertEquals("11000000", order.minimumOutputAmount)
+        assertEquals(50, order.slippageBps)
+        assertEquals(5000L, order.signatureFeeLamports)
+        assertEquals(taker, order.signatureFeePayer)
+        assertEquals(10000L, order.prioritizationFeeLamports)
+        assertEquals(2039280L, order.rentFeeLamports)
+        assertEquals(false, order.gasless)
         assertEquals(listOf("Raydium"), order.routeLabels)
         assertEquals(123456L, order.lastValidBlockHeight)
         assertEquals("2026-12-06T14:00:00Z", order.expireAt)
+    }
+
+    @Test
+    fun parsesAllEstimatedFeeComponentsAndMinimumOutput() {
+        val body = """{"requestId":"r","inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"100000000","outAmount":"2000","otherAmountThreshold":"1900","slippageBps":100,"signatureFeeLamports":5000,"prioritizationFeeLamports":7000,"rentFeeLamports":0,"gasless":true,"transaction":"$transaction"}"""
+        val order = parseJupiterSwapOrder(inputMint, outputMint, "100000000", body)
+        assertEquals("1900", order.minimumOutputAmount)
+        assertEquals(100, order.slippageBps)
+        assertEquals(5000L, order.signatureFeeLamports)
+        assertEquals(7000L, order.prioritizationFeeLamports)
+        assertEquals(0L, order.rentFeeLamports)
+        assertEquals(true, order.gasless)
+    }
+
+    @Test
+    fun rejectsMinimumOutputGreaterThanQuotedOutput() {
+        val body = """{"requestId":"r","inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"100000000","outAmount":"1000","otherAmountThreshold":"1001","transaction":"$transaction"}"""
+        val order = parseJupiterSwapOrder(inputMint, outputMint, "100000000", body)
+        assertNull(order.minimumOutputAmount)
     }
 
     @Test
