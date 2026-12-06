@@ -46,8 +46,8 @@ internal fun parseJupiterQuote(
     }
 
     val impact = when {
-        root.isNull("priceImpact") || !root.has("priceImpact") -> null
-        else -> root.optString("priceImpact").toBigDecimalOrNull()
+        root.isNull("priceImpactPct") || !root.has("priceImpactPct") -> null
+        else -> root.optString("priceImpactPct").toBigDecimalOrNull()?.multiply(BigDecimal("100"))
             ?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal("100") }
     }
     val feeBps = if (root.has("feeBps") && !root.isNull("feeBps")) {
