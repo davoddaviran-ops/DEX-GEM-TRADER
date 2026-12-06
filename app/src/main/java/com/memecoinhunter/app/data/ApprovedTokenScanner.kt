@@ -99,9 +99,9 @@ class ApprovedTokenScanner(
         const val MAX_CANDIDATES = 5
         private const val MIN_LIQUIDITY_USD = 5_000.0
         private const val MIN_VOLUME_1H_USD = 1_000.0
-        private const val MAX_PRICE_IMPACT_PERCENT = 5.0
-        private const val MAX_FEE_BPS = 100
-        private const val MAX_SLIPPAGE_BPS = 500
+        const val MAX_PRICE_IMPACT_PERCENT = 5.0
+        const val MAX_FEE_BPS = 100
+        const val MAX_SLIPPAGE_BPS = 500
         private const val MIN_REMAINING_ORDER_MS = 5_000L
     }
 }
@@ -115,8 +115,8 @@ internal fun passesConservativeSwapOrder(order: JupiterSwapOrder): Boolean =
         order.priceImpactPercent?.let {
             it <= BigDecimal(ApprovedTokenScanner.MAX_PRICE_IMPACT_PERCENT.toString())
         } == true &&
-        order.feeBps?.let { it <= 100 } == true &&
-        order.slippageBps?.let { it <= 500 } == true &&
+        order.feeBps?.let { it <= ApprovedTokenScanner.MAX_FEE_BPS } == true &&
+        order.slippageBps?.let { it <= ApprovedTokenScanner.MAX_SLIPPAGE_BPS } == true &&
         order.minimumOutputAmount != null &&
         order.signatureFeeLamports != null &&
         order.prioritizationFeeLamports != null &&
