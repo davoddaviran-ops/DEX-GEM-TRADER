@@ -133,7 +133,7 @@
             android:layout_marginTop="12dp"
             android:padding="10dp"
             android:background="#292316"
-            android:text="قفل ایمنی: تا وقتی ارزیابی امنیتی توکن VERIFIED نباشد، امضا و ارسال تراکنش مسدود می‌ماند. این بررسی، سود یا بی‌خطری توکن را تضمین نمی‌کند."
+            android:text="قفل ایمنی: GoPlus و RugCheck باید هر دو بررسی کامل و بدون ریسک گزارش کنند؛ امتیاز RugCheck حداکثر ۲۵ و LP قفل‌شده حداقل ۹۰٪ باشد. اثر قیمت حداکثر ۵٪ و کارمزد حداکثر ۱٪ است. هیچ بررسی‌ای بی‌خطری توکن را تضمین نمی‌کند."
             android:textColor="#F2C66D"
             android:textSize="11sp" />
     </LinearLayout>
