@@ -63,6 +63,7 @@ import com.memecoinhunter.app.data.isValidSolanaAddress
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
+import java.io.ByteArrayOutputStream
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -72,6 +73,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val NOTIFICATION_PERMISSION_REQUEST = 2202
+        private const val REQUEST_EXPORT_SETTINGS_BACKUP = 2310
+        private const val REQUEST_IMPORT_SETTINGS_BACKUP = 2311
     }
 
     private var _binding: ActivityMainBinding? = null
@@ -2552,6 +2555,201 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    private var pendingSettingsBackupJson: String? = null
+
+    private fun launchSettingsBackupExport() {
+        val watchlistPrefs = getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
+        val filterPrefs = getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE)
+        val alertPrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+        fun allowedDouble(key: String, allowed: Set<Double>): Double? =
+            filterPrefs.getString(key, null)?.toDoubleOrNull()?.takeIf { it.isFinite() && it in allowed }
+        val savedTypes = alertPrefs.getStringSet(
+            "enabled_alert_types", MarketAlertType.values().map { it.name }.toSet()
+        ) ?: emptySet()
+        val backup = SelectiveSettingsBackup(
+            watchlistTokens = watchlistPrefs.getStringSet("tokens", emptySet())
+                ?.filter(::isValidSolanaAddress)?.toSet() ?: emptySet(),
+            sortOrder = filterPrefs.getString("sort_order", "SCORE")
+                ?.takeIf { it in setOf("SCORE", "LIQUIDITY", "VOLUME", "NEWEST") } ?: "SCORE",
+            minScore = filterPrefs.getInt("min_score", -1).takeIf { it in setOf(40, 60, 75) },
+            minLiquidity = allowedDouble("min_liquidity", setOf(5_000.0, 10_000.0, 25_000.0)),
+            minVolume = allowedDouble("min_volume", setOf(1_000.0, 5_000.0, 10_000.0)),
+            maxAgeHours = allowedDouble("max_age_hours", setOf(24.0, 72.0, 168.0)),
+            watchlistOnly = filterPrefs.getBoolean("watchlist_only", false),
+            watchlistAlertsOnly = alertPrefs.getBoolean("watchlist_alerts_only", false),
+            enabledAlertTypes = savedTypes.filter { value ->
+                MarketAlertType.values().any { it.name == value }
+            }.toSet()
+        )
+        val json = SelectiveSettingsBackupCodec.encode(backup)
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "dex-gem-trader-settings-backup.json")
+        }
+        try {
+            pendingSettingsBackupJson = json
+            startActivityForResult(intent, REQUEST_EXPORT_SETTINGS_BACKUP)
+        } catch (_: Exception) {
+            pendingSettingsBackupJson = null
+            android.widget.Toast.makeText(this, "امکان ساخت فایل پشتیبان وجود ندارد.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun launchSettingsBackupImport() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT_SETTINGS_BACKUP)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "انتخاب فایل پشتیبان در دسترس نیست.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun readSettingsBackup(uri: android.net.Uri): String {
+        val output = ByteArrayOutputStream()
+        contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "Cannot open backup file" }
+            val buffer = ByteArray(4096)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= SelectiveSettingsBackupCodec.MAX_FILE_BYTES) {
+                    "Backup file is too large"
+                }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
+    private fun commitAllowlistedPreferences(
+        prefs: android.content.SharedPreferences,
+        values: Map<String, Any?>
+    ): Boolean {
+        val editor = prefs.edit()
+        values.forEach { (key, value) ->
+            when (value) {
+                null -> editor.remove(key)
+                is String -> editor.putString(key, value)
+                is Int -> editor.putInt(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                else -> throw IllegalArgumentException("Unsupported preference type")
+            }
+        }
+        return editor.commit()
+    }
+
+    private fun snapshotAllowlistedPreferences(
+        prefs: android.content.SharedPreferences,
+        keys: Set<String>
+    ): Map<String, Any?> {
+        val all = prefs.all
+        return keys.associateWith { key ->
+            when (val value = all[key]) {
+                is Set<*> -> value.filterIsInstance<String>().toSet()
+                else -> value
+            }
+        }
+    }
+
+    private fun restoreSettingsBackup(settings: SelectiveSettingsBackup) {
+        val watchlistPrefs = getSharedPreferences("dex_gem_watchlist", MODE_PRIVATE)
+        val filterPrefs = getSharedPreferences("dex_gem_market_filters", MODE_PRIVATE)
+        val alertPrefs = getSharedPreferences("dex_gem_intelligence", MODE_PRIVATE)
+        val oldWatchlist = snapshotAllowlistedPreferences(watchlistPrefs, setOf("tokens"))
+        val filterKeys = setOf("sort_order", "min_score", "min_liquidity", "min_volume", "max_age_hours", "watchlist_only")
+        val oldFilters = snapshotAllowlistedPreferences(filterPrefs, filterKeys)
+        val alertKeys = setOf("watchlist_alerts_only", "enabled_alert_types")
+        val oldAlerts = snapshotAllowlistedPreferences(alertPrefs, alertKeys)
+
+        val newWatchlist = mapOf("tokens" to settings.watchlistTokens)
+        val newFilters = mapOf<String, Any?>(
+            "sort_order" to settings.sortOrder,
+            "min_score" to (settings.minScore ?: -1),
+            "min_liquidity" to settings.minLiquidity?.toString(),
+            "min_volume" to settings.minVolume?.toString(),
+            "max_age_hours" to settings.maxAgeHours?.toString(),
+            "watchlist_only" to settings.watchlistOnly
+        )
+        val newAlerts = mapOf<String, Any?>(
+            "watchlist_alerts_only" to settings.watchlistAlertsOnly,
+            "enabled_alert_types" to settings.enabledAlertTypes
+        )
+
+        val success = commitAllowlistedPreferences(watchlistPrefs, newWatchlist) &&
+            commitAllowlistedPreferences(filterPrefs, newFilters) &&
+            commitAllowlistedPreferences(alertPrefs, newAlerts)
+        if (!success) {
+            val rollbackOk = commitAllowlistedPreferences(watchlistPrefs, oldWatchlist) &&
+                commitAllowlistedPreferences(filterPrefs, oldFilters) &&
+                commitAllowlistedPreferences(alertPrefs, oldAlerts)
+            throw IllegalStateException(
+                if (rollbackOk) "Settings restore failed; previous settings were restored"
+                else "Settings restore and rollback failed"
+            )
+        }
+
+        watchedTokens.clear()
+        watchedTokens.addAll(settings.watchlistTokens)
+        marketSortOrder = MarketSortOrder.valueOf(settings.sortOrder)
+        minScoreFilter = settings.minScore
+        minLiquidityFilter = settings.minLiquidity
+        minVolumeFilter = settings.minVolume
+        maxAgeHoursFilter = settings.maxAgeHours
+        watchlistOnly = settings.watchlistOnly
+        watchlistAlertsOnly = settings.watchlistAlertsOnly
+        enabledAlertTypes.clear()
+        settings.enabledAlertTypes.forEach { value ->
+            MarketAlertType.values().firstOrNull { it.name == value }?.let(enabledAlertTypes::add)
+        }
+        renderFilteredMarketCards()
+        renderToolPage(activeToolPage)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) {
+            pendingSettingsBackupJson = null
+            return
+        }
+        val uri = data?.data ?: return
+        when (requestCode) {
+            REQUEST_EXPORT_SETTINGS_BACKUP -> {
+                val json = pendingSettingsBackupJson ?: return
+                try {
+                    contentResolver.openOutputStream(uri, "wt").use { stream ->
+                        requireNotNull(stream) { "Cannot write backup file" }
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                    android.widget.Toast.makeText(this, "فایل پشتیبان تنظیمات ذخیره شد.", android.widget.Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(this, "ذخیره فایل پشتیبان ناموفق بود.", android.widget.Toast.LENGTH_LONG).show()
+                } finally {
+                    pendingSettingsBackupJson = null
+                }
+            }
+            REQUEST_IMPORT_SETTINGS_BACKUP -> {
+                try {
+                    val settings = SelectiveSettingsBackupCodec.decode(readSettingsBackup(uri))
+                    restoreSettingsBackup(settings)
+                    android.widget.Toast.makeText(this, "تنظیمات مجاز بازیابی شد؛ اطلاعات کیف پول تغییر نکرد.", android.widget.Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    android.widget.Toast.makeText(
+                        this,
+                        "فایل پشتیبان رد شد: ${error.message ?: "محتوای نامعتبر"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     private fun renderToolPage(page: String) {
         val root = toolPageContent ?: return
         root.removeAllViews()
@@ -2737,6 +2935,23 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 addToolCard("محدودیت داده", "این گزارش فقط تاریخچه اسکن‌های دریافت‌شده در برنامه است؛ عملکرد قیمت، سود و زیان بازار یا امنیت توکن‌ها را اثبات نمی‌کند. داده‌ها با حذف برنامه یا پاک‌کردن اطلاعات آن ممکن است از بین بروند.", Color.rgb(255, 190, 90))
+            }
+            "settings" -> {
+                addToolCard(
+                    "پشتیبان‌گیری امن تنظیمات",
+                    "فقط واچ‌لیست آدرس‌های معتبر سولانا، فیلترهای بازار و تنظیمات هشدار ذخیره می‌شوند. آدرس و اتصال کیف پول، کلیدها، پوزیشن‌ها، تاریخچه و داده‌های موقت وارد فایل نمی‌شوند."
+                )
+                root.addView(positionActionButton("ذخیره فایل پشتیبان JSON") {
+                    launchSettingsBackupExport()
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+                root.addView(positionActionButton("بازیابی از فایل JSON") {
+                    launchSettingsBackupImport()
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+                addToolCard(
+                    "کنترل بازیابی",
+                    "فایل پیش از هر تغییری کامل اعتبارسنجی می‌شود. فقط کلیدهای مجاز تنظیمات نوشته می‌شوند و سایر اطلاعات برنامه، از جمله اطلاعات کیف پول، دست‌نخورده می‌مانند.",
+                    Color.rgb(119, 221, 176)
+                )
             }
             else -> {
                 addToolCard("پایش در پیش‌زمینه", "بازه هدف: ۶۰ ثانیه هنگام باز بودن برنامه. اجرای واقعی تابع وضعیت برنامه، شبکه و منابع دستگاه است.")
