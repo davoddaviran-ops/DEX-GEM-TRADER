@@ -27,7 +27,7 @@ val reownProjectId = providers.gradleProperty("REOWN_PROJECT_ID")
 
 android {
     namespace = "com.memecoinhunter.app"
-    compileSdk = 37
+    compileSdk = 36
 
     lint {
         checkReleaseBuilds = false
@@ -134,7 +134,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("com.reown:android-bom:1.6.17"))
+    implementation(platform("com.reown:android-bom:1.6.13"))
     implementation("com.reown:android-core")
     implementation("com.reown:sign")
     implementation(libs.androidx.appcompat)
