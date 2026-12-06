@@ -21,6 +21,9 @@ val hasEnvSigning = envSigning.values.all { !it.isNullOrBlank() }
 val hasFileSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
     .all { !keystoreProps.getProperty(it).isNullOrBlank() }
 val hasValidSigningProps = hasEnvSigning || hasFileSigning
+val reownProjectId = providers.gradleProperty("REOWN_PROJECT_ID")
+    .orElse(providers.environmentVariable("REOWN_PROJECT_ID"))
+    .getOrElse("")
 
 android {
     namespace = "com.memecoinhunter.app"
@@ -43,8 +46,6 @@ android {
                     else keystoreProps.getProperty("storePassword")
                 keyAlias = if (hasEnvSigning) envSigning["keyAlias"]!!
                     else keystoreProps.getProperty("keyAlias")
-                // PKCS12 stores the private-key entry with the keystore password.
-                // Keep the separate key password only for JKS stores.
                 keyPassword = if ((System.getenv("ANDROID_KEYSTORE_TYPE") ?: "PKCS12").equals("PKCS12", ignoreCase = true)) {
                     if (hasEnvSigning) envSigning["storePassword"]!!
                     else keystoreProps.getProperty("storePassword")
@@ -58,10 +59,11 @@ android {
 
     defaultConfig {
         applicationId = "com.memecoinhunter.app"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 36
-        versionCode = 51
-        versionName = "2.42"
+        versionCode = 55
+        versionName = "2.46"
+        buildConfigField("String", "REOWN_PROJECT_ID", "\"$reownProjectId\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -85,6 +87,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
     packaging {
         resources {
@@ -96,7 +99,6 @@ android {
             resources.pickFirsts.add("nativeMain/default/linkdata/root_package/0_.knm")
             resources.pickFirsts.add("nativeMain/default/linkdata/module")
             resources.pickFirsts.add("commonMain/default/linkdata/root_package/0_.knm")
-            resources.pickFirsts.add("commonMain/default/linkdata/module")
             resources.pickFirsts.add("commonMain/default/linkdata/package_androidx/0_androidx.knm")
             resources.merges.add("commonMain/default/manifest")
             resources.merges.add("nonJvmMain/default/manifest")
@@ -109,11 +111,10 @@ android {
             force("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")
-            force("androidx.collection:collection:1.4.2")
+            force("androidx.collection:collection:1.5.0")
             force("androidx.annotation:annotation:1.8.1")
             force("androidx.core:core-ktx:1.8.0")
-            force("androidx.lifecycle:lifecycle-runtime-ktx:2.3.1")
-            force("androidx.collection:collection-ktx:1.4.2")
+            force("androidx.collection:collection-ktx:1.5.0")
         }
     }
 }
@@ -129,6 +130,11 @@ kotlin {
 }
 
 dependencies {
+    implementation(platform("com.reown:android-bom:1.6.13"))
+    implementation("com.reown:android-core")
+    implementation("com.reown:sign")
+    implementation("com.reown:appkit")
+    implementation("io.github.instantwebp2p:tweetnacl-java:1.1.2")
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.android.material)

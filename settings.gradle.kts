@@ -19,7 +19,9 @@ dependencyResolutionManagement {
   repositories {
     maven { url = uri("/data/data/com.itsaky.androidide/files/home/maven/localMvnRepository") }
     google()
+    maven { url = uri("https://maven.scijava.org/content/repositories/public/") }
     mavenCentral()
+    maven { url = uri("https://jitpack.io") }
   }
 }
 

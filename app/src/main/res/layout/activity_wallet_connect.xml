@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#080A0F"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/wallet_back_button"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
+        android:text="‹  بازگشت"
+        android:textColor="#D6AD55"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="اتصال کیف پول سولانا"
+        android:textColor="#F5F2EA"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="اتصال غیرامانی برای نمایش آدرس عمومی و موجودی SOL. این نسخه هیچ سفارش خرید یا فروشی ارسال نمی‌کند."
+        android:textColor="#AAB6C5"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/phantom_connect_button"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
+        android:background="#D6AD55"
+        android:gravity="center"
+        android:text="اتصال امن به Phantom"
+        android:textColor="#080A0F"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:id="@+id/phantom_account_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="Phantom: متصل نیست"
+        android:textColor="#D6AD55"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/phantom_public_address"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="آدرس Phantom: —"
+        android:textColor="#F5F2EA"
+        android:textSize="11sp"
+        android:textIsSelectable="true" />
+
+    <TextView
+        android:id="@+id/phantom_sol_balance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="10dp"
+        android:background="#111722"
+        android:text="موجودی Phantom: —"
+        android:textColor="#F5F2EA"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/phantom_clear_button"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="پاک‌کردن آدرس ذخیره‌شده"
+        android:textColor="#E6A0A0"
+        android:textSize="11sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:id="@+id/wallet_config_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:padding="12dp"
+        android:background="#292316"
+        android:textColor="#F2C66D"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <!-- Inflate AppKitView only after a Reown Project ID is confirmed. -->
+    <ViewStub
+        android:id="@+id/wallet_appkit_stub"
+        android:layout="@layout/view_wallet_appkit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp" />
+
+    <TextView
+        android:id="@+id/wallet_account_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="هنوز کیف پول سولانا متصل نشده است."
+        android:textColor="#D6AD55"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/wallet_public_address"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="آدرس عمومی: —"
+        android:textColor="#F5F2EA"
+        android:textSize="11sp"
+        android:textIsSelectable="true" />
+
+    <TextView
+        android:id="@+id/wallet_sol_balance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:background="#111722"
+        android:text="موجودی SOL: —"
+        android:textColor="#F5F2EA"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="قفل امنیتی فعال است: امضای تراکنش، ارسال تراکنش و معامله خودکار غیرفعال هستند."
+        android:textColor="#77DDB0"
+        android:textSize="11sp" />
+</LinearLayout>
