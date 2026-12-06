@@ -67,7 +67,10 @@ class ApprovedTokenScanner(
                 if (!passesConservativeSwapOrder(order)) continue
 
                 val blockExpiry = order.lastValidBlockHeight
-                val timeExpiry = order.expireAt?.let(::parseOrderExpiryMillis)
+                val expiryText = order.expireAt?.takeIf { it.isNotBlank() }
+                val timeExpiry = if (expiryText != null) {
+                    parseOrderExpiryMillis(expiryText) ?: continue
+                } else null
                 if (blockExpiry == null && timeExpiry == null) continue
                 if (blockExpiry != null) {
                     if (currentBlockHeight == null) {
