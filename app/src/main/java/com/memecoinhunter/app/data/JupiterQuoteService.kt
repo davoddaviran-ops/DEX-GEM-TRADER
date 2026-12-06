@@ -32,6 +32,12 @@ internal fun parseJupiterQuote(
     body: String
 ): JupiterQuote {
     val root = JSONObject(body)
+    require(root.optString("inputMint") == inputMint) {
+        "Jupiter quote input mint did not match the request."
+    }
+    require(root.optString("outputMint") == outputMint) {
+        "Jupiter quote output mint did not match the request."
+    }
     val inAmount = root.optString("inAmount")
     val outAmount = root.optString("outAmount")
     require(inAmount.matches(Regex("[0-9]+")) && inAmount == amount) {
