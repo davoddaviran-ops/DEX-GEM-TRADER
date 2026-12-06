@@ -218,6 +218,10 @@ class MainActivity : AppCompatActivity() {
             refreshMarketOnly()
         }
 
+        findViewById<TextView>(R.id.open_wallet_connect)?.setOnClickListener {
+            startActivity(Intent(this, WalletConnectActivity::class.java))
+        }
+
         renderSimpleDashboard()
         fetchData()
 
@@ -2046,6 +2050,9 @@ class MainActivity : AppCompatActivity() {
         addDashboardCard(root, "توکن‌های ثبت‌شده در تاریخچه: ${closedItems.size}", "این سوابق فعلاً ثبت‌های آزمایشی داخل برنامه هستند؛ نه معاملات آن‌چین.")
         addDashboardCard(root, "سود و ضرر", "تحقق‌یافته: ${formatUsd(realized)}\nبازِ قابل محاسبه: ${formatUsd(unrealized)}\nمجموع قابل محاسبه: ${formatUsd(realized + unrealized)}")
         addDashboardCard(root, "کیف پول", "وضعیت: متصل نیست\nموجودی: تا اتصال رسمی کیف پول، قابل دریافت نیست.", Color.rgb(119, 221, 176))
+        root.addView(positionActionButton("اتصال کیف پول سولانا") {
+            startActivity(Intent(this, WalletConnectActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
         val watchlistSummary = if (watchedTokens.isEmpty()) "هنوز توکنی ذخیره نشده است. از صفحه بازار می‌توانی توکن‌های موردنظر را به واچ‌لیست اضافه کنی." else "تعداد توکن‌های ذخیره‌شده: ${watchedTokens.size}\nفیلتر واچ‌لیست در بازار: ${if (watchlistOnly) "فعال" else "غیرفعال"}\nهشدارهای اختصاصی واچ‌لیست: ${if (watchlistAlertsOnly) "فعال" else "غیرفعال"}"
         addDashboardCard(root, "واچ‌لیست شخصی: ${watchedTokens.size} توکن", watchlistSummary)
         val watchlistPools = latestScoredPools
