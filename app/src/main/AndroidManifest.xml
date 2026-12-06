@@ -54,5 +54,18 @@
                 <data android:scheme="dexgemtrader" android:host="phantom" android:path="/connect" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".TradeActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dexgemtrader" android:host="trade" android:path="/signed" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
