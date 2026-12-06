@@ -28,6 +28,7 @@ class TradeActivity : AppCompatActivity() {
     private val solMint = "So11111111111111111111111111111111111111112"
     private var pendingOrder: JupiterSwapOrder? = null
     private var latestAssessment: TokenSecurityAssessment? = null
+    private var pendingWalletAddress: String? = null
     private var busy = false
 
     private lateinit var tokenMintInput: EditText
@@ -123,6 +124,7 @@ class TradeActivity : AppCompatActivity() {
                 }
                 latestAssessment = result.first
                 pendingOrder = result.second
+                pendingWalletAddress = taker
                 val assessment = result.first
                 val order = result.second
                 val securityLine = if (assessment.buyBlocked || assessment.status != "VERIFIED") {
@@ -151,6 +153,7 @@ class TradeActivity : AppCompatActivity() {
                 signButton.isEnabled = approvalCheck.isChecked && canSignCurrentOrder()
             } catch (error: Exception) {
                 pendingOrder = null
+                pendingWalletAddress = null
                 latestAssessment = null
                 orderView.text = "سفارشی آماده نشد."
                 statusView.text = "آماده‌سازی ناموفق: ${error.message ?: "خطای نامشخص"}"
@@ -203,6 +206,22 @@ class TradeActivity : AppCompatActivity() {
                 val signed = withContext(Dispatchers.IO) {
                     PhantomDeepLinkConnector.consumeSignTransactionCallback(this@TradeActivity, uri)
                 }
+                val activeSession = PhantomSessionStore(this@TradeActivity).load()
+                    ?: throw IllegalStateException("نشست Phantom در زمان بازگشت امضا موجود نیست.")
+                val expectedWallet = pendingWalletAddress
+                    ?: throw IllegalStateException("آدرس کیف پول سفارش در حافظه موجود نیست.")
+                if (activeSession.publicAddress != expectedWallet) {
+                    activeSession.dappSecretKey.fill(0)
+                    throw SecurityException("کیف پول فعال با کیف پولی که سفارش را ساخته مطابقت ندارد.")
+                }
+                activeSession.dappSecretKey.fill(0)
+                val unsignedBytes = Base64.decode(order.transactionBase64, Base64.DEFAULT)
+                val unsignedBase58 = PhantomDeepLinkConnector.encodeBase58(unsignedBytes)
+                PhantomDeepLinkConnector.verifySignedTransaction(
+                    unsignedBase58,
+                    signed.transactionBase58,
+                    expectedWallet
+                )
                 val signedBytes = PhantomDeepLinkConnector.decodeBase58(signed.transactionBase58)
                 val signedBase64 = Base64.encodeToString(signedBytes, Base64.NO_WRAP)
                 val latest = withContext(Dispatchers.IO) {
