@@ -1,0 +1,219 @@
+package com.memecoinhunter.app.data
+
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.math.BigDecimal
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Base64
+
+/**
+ * Jupiter Swap API v2 live-order client.
+ *
+ * It can prepare an unsigned mainnet order and submit a wallet-signed order.
+ * It never has access to a wallet key and never signs transactions.
+ */
+data class JupiterSwapOrder(
+    val requestId: String,
+    val inputMint: String,
+    val outputMint: String,
+    val inputAmount: String,
+    val outputAmount: String,
+    val transactionBase64: String,
+    val priceImpactPercent: BigDecimal?,
+    val feeBps: Int?,
+    val feeMint: String?,
+    val routeLabels: List<String>,
+    val router: String?,
+    val lastValidBlockHeight: Long?,
+    val transactionVersion: String?
+)
+
+data class JupiterSwapExecution(
+    val successful: Boolean,
+    val signature: String?,
+    val inputAmount: String?,
+    val outputAmount: String?,
+    val error: String?
+)
+
+internal fun parseJupiterSwapOrder(
+    inputMint: String,
+    outputMint: String,
+    amount: String,
+    body: String
+): JupiterSwapOrder {
+    val root = JSONObject(body)
+    require(root.optString("inputMint") == inputMint) { "Jupiter order input mint mismatch." }
+    require(root.optString("outputMint") == outputMint) { "Jupiter order output mint mismatch." }
+    val inAmount = root.optString("inAmount")
+    val outAmount = root.optString("outAmount")
+    require(inAmount.matches(Regex("[0-9]+")) && inAmount == amount) {
+        "Jupiter order input amount mismatch."
+    }
+    require(outAmount.matches(Regex("[1-9][0-9]*"))) {
+        "Jupiter order output amount is missing or invalid."
+    }
+    val requestId = root.optString("requestId")
+    require(requestId.isNotBlank() && requestId != "null") { "Jupiter requestId is missing." }
+    val transaction = root.optString("transaction")
+    require(transaction.isNotBlank() && transaction != "null") {
+        "Jupiter did not return an executable unsigned transaction."
+    }
+    val transactionBytes = try {
+        Base64.getDecoder().decode(transaction)
+    } catch (error: IllegalArgumentException) {
+        throw IllegalArgumentException("Jupiter transaction is not valid base64.", error)
+    }
+    require(transactionBytes.size in 65..1232) { "Jupiter transaction size is invalid." }
+
+    val impact = root.optString("priceImpactPct").toBigDecimalOrNull()
+        ?.multiply(BigDecimal("100"))
+        ?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal("100") }
+    val feeBps = if (root.has("feeBps") && !root.isNull("feeBps")) {
+        root.optInt("feeBps", -1).takeIf { it >= 0 }
+    } else null
+    val feeMint = root.optString("feeMint").takeIf { it.isNotBlank() && it != "null" }
+    val routeLabels = root.optJSONArray("routePlan")?.let { routes ->
+        (0 until routes.length()).mapNotNull { index ->
+            routes.optJSONObject(index)?.optJSONObject("swapInfo")?.optString("label")
+                ?.takeIf { it.isNotBlank() && it != "null" }
+        }.distinct()
+    } ?: emptyList()
+
+    return JupiterSwapOrder(
+        requestId = requestId,
+        inputMint = inputMint,
+        outputMint = outputMint,
+        inputAmount = inAmount,
+        outputAmount = outAmount,
+        transactionBase64 = transaction,
+        priceImpactPercent = impact,
+        feeBps = feeBps,
+        feeMint = feeMint,
+        routeLabels = routeLabels,
+        router = root.optString("router").takeIf { it.isNotBlank() && it != "null" },
+        lastValidBlockHeight = root.optLong("lastValidBlockHeight", -1L).takeIf { it > 0L },
+        transactionVersion = root.optString("transactionVersion").takeIf { it.isNotBlank() && it != "null" }
+    )
+}
+
+internal fun parseJupiterSwapExecution(body: String): JupiterSwapExecution {
+    val root = JSONObject(body)
+    val status = root.optString("status")
+    val signature = root.optString("signature").takeIf { it.isNotBlank() && it != "null" }
+    val success = status.equals("Success", ignoreCase = true) && signature != null
+    val error = root.optString("error").takeIf { it.isNotBlank() && it != "null" }
+        ?: root.optString("code").takeIf { !success && it.isNotBlank() && it != "null" }
+    return JupiterSwapExecution(
+        successful = success,
+        signature = signature,
+        inputAmount = root.optString("inputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+        outputAmount = root.optString("outputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+        error = error ?: if (success) null else "Jupiter did not confirm a successful execution."
+    )
+}
+
+class JupiterSwapService(
+    private val connectionProvider: ((URL) -> HttpURLConnection)? = null,
+    private val apiKey: String? = null
+) {
+    fun createOrder(
+        inputMint: String,
+        outputMint: String,
+        amount: String,
+        takerAddress: String
+    ): JupiterSwapOrder {
+        require(isSolanaAddress(inputMint) && isSolanaAddress(outputMint)) {
+            "Invalid Solana mint address."
+        }
+        require(inputMint != outputMint) { "Input and output tokens must be different." }
+        require(isSolanaAddress(takerAddress)) { "Invalid Solana wallet address." }
+        require(amount.matches(Regex("[1-9][0-9]{0,19}"))) {
+            "Amount must be a positive integer in token base units."
+        }
+        val query = listOf(
+            "inputMint" to inputMint,
+            "outputMint" to outputMint,
+            "amount" to amount,
+            "taker" to takerAddress,
+            "maxSupportedTransactionVersion" to "0"
+        ).joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val body = request("GET", "$BASE_URL/order?$query", null)
+        return parseJupiterSwapOrder(inputMint, outputMint, amount, body)
+    }
+
+    /**
+     * Execute exactly once. Call only after explicit user approval and wallet signing.
+     * Automatic retries are intentionally forbidden to avoid ambiguous duplicate submissions.
+     */
+    fun executeSignedOrder(signedTransactionBase64: String, requestId: String): JupiterSwapExecution {
+        require(requestId.isNotBlank() && requestId.length <= 256) { "Invalid Jupiter requestId." }
+        val bytes = try {
+            Base64.getDecoder().decode(signedTransactionBase64)
+        } catch (error: IllegalArgumentException) {
+            throw IllegalArgumentException("Signed transaction is not valid base64.", error)
+        }
+        require(bytes.size in 65..1232) { "Signed transaction size is invalid." }
+        val payload = JSONObject()
+            .put("signedTransaction", signedTransactionBase64)
+            .put("requestId", requestId)
+            .toString()
+        val body = request("POST", "$BASE_URL/execute", payload)
+        return parseJupiterSwapExecution(body)
+    }
+
+    private fun request(method: String, endpoint: String, payload: String?): String {
+        val url = URL(endpoint)
+        val connection = connectionProvider?.invoke(url) ?: (url.openConnection() as HttpURLConnection)
+        connection.instanceFollowRedirects = false
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", "DEX-GEM-TRADER/2.49")
+            apiKey?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("x-api-key", it) }
+            if (payload != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_RESPONSE_BYTES) { "Jupiter response is too large." }
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            } ?: throw IllegalStateException("Jupiter returned an empty response.")
+            if (status !in 200..299) {
+                throw IllegalStateException("Jupiter request failed (HTTP $status).")
+            }
+            return body
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun isSolanaAddress(value: String): Boolean =
+        value.length in 32..44 &&
+            value.all { it in "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz" }
+
+    companion object {
+        private const val BASE_URL = "https://api.jup.ag/swap/v2"
+        private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val READ_TIMEOUT_MS = 20_000
+        private const val MAX_RESPONSE_BYTES = 512 * 1024
+    }
+}
