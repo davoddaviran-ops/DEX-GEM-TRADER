@@ -26,6 +26,7 @@ data class JupiterSwapOrder(
     val routeLabels: List<String>,
     val router: String?,
     val lastValidBlockHeight: Long?,
+    val expireAt: String?,
     val transactionVersion: String?
 )
 
@@ -94,6 +95,7 @@ internal fun parseJupiterSwapOrder(
         routeLabels = routeLabels,
         router = root.optString("router").takeIf { it.isNotBlank() && it != "null" },
         lastValidBlockHeight = root.optLong("lastValidBlockHeight", -1L).takeIf { it > 0L },
+        expireAt = root.optString("expireAt").takeIf { it.isNotBlank() && it != "null" },
         transactionVersion = root.optString("transactionVersion").takeIf { it.isNotBlank() && it != "null" }
     )
 }
@@ -108,8 +110,12 @@ internal fun parseJupiterSwapExecution(body: String): JupiterSwapExecution {
     return JupiterSwapExecution(
         successful = success,
         signature = signature,
-        inputAmount = root.optString("inputAmountResult").takeIf { it.isNotBlank() && it != "null" },
-        outputAmount = root.optString("outputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+        inputAmount = root.optString("totalInputAmount")
+            .takeIf { it.isNotBlank() && it != "null" }
+            ?: root.optString("inputAmountResult").takeIf { it.isNotBlank() && it != "null" },
+        outputAmount = root.optString("totalOutputAmount")
+            .takeIf { it.isNotBlank() && it != "null" }
+            ?: root.optString("outputAmountResult").takeIf { it.isNotBlank() && it != "null" },
         error = error ?: if (success) null else "Jupiter did not confirm a successful execution."
     )
 }
@@ -137,8 +143,7 @@ class JupiterSwapService(
             "inputMint" to inputMint,
             "outputMint" to outputMint,
             "amount" to amount,
-            "taker" to takerAddress,
-            "maxSupportedTransactionVersion" to "0"
+            "taker" to takerAddress
         ).joinToString("&") { (key, value) ->
             "$key=${URLEncoder.encode(value, "UTF-8")}"
         }
@@ -150,7 +155,11 @@ class JupiterSwapService(
      * Execute exactly once. Call only after explicit user approval and wallet signing.
      * Automatic retries are intentionally forbidden to avoid ambiguous duplicate submissions.
      */
-    fun executeSignedOrder(signedTransactionBase64: String, requestId: String): JupiterSwapExecution {
+    fun executeSignedOrder(
+        signedTransactionBase64: String,
+        requestId: String,
+        lastValidBlockHeight: Long? = null
+    ): JupiterSwapExecution {
         require(requestId.isNotBlank() && requestId.length <= 256) { "Invalid Jupiter requestId." }
         require(signedTransactionBase64.matches(Regex("^[A-Za-z0-9+/]+={0,2}$")) &&
             signedTransactionBase64.length in 87..1644 && signedTransactionBase64.length % 4 != 1
@@ -158,10 +167,11 @@ class JupiterSwapService(
         val estimatedBytes = signedTransactionBase64.length * 3 / 4 -
             signedTransactionBase64.takeLastWhile { it == '=' }.length
         require(estimatedBytes in 65..1232) { "Signed transaction size is invalid." }
-        val payload = JSONObject()
+        val payloadJson = JSONObject()
             .put("signedTransaction", signedTransactionBase64)
             .put("requestId", requestId)
-            .toString()
+        lastValidBlockHeight?.let { payloadJson.put("lastValidBlockHeight", it) }
+        val payload = payloadJson.toString()
         val body = request("POST", "$BASE_URL/execute", payload)
         return parseJupiterSwapExecution(body)
     }
