@@ -23,7 +23,7 @@ class JupiterSwapServiceTest {
               "outputMint":"$outputMint",
               "inAmount":"100000000",
               "outAmount":"11680143",
-              "priceImpactPct":"0.0012",
+              "priceImpact":0.12,
               "feeBps":10,
               "feeMint":"$outputMint",
               "router":"metis",
@@ -44,6 +44,13 @@ class JupiterSwapServiceTest {
         assertEquals(listOf("Raydium"), order.routeLabels)
         assertEquals(123456L, order.lastValidBlockHeight)
         assertEquals("2026-12-06T14:00:00Z", order.expireAt)
+    }
+
+    @Test
+    fun parsesDeprecatedPriceImpactPctAsFallback() {
+        val body = """{"requestId":"r","inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"100000000","outAmount":"1000","priceImpactPct":"0.0012","transaction":"$transaction"}"""
+        val order = parseJupiterSwapOrder(inputMint, outputMint, "100000000", body)
+        assertTrue(order.priceImpactPercent?.compareTo(BigDecimal("0.12")) == 0)
     }
 
     @Test
