@@ -29,6 +29,7 @@ class JupiterSwapServiceTest {
               "router":"metis",
               "transaction":"$transaction",
               "lastValidBlockHeight":123456,
+              "expireAt":"2026-12-06T14:00:00Z",
               "transactionVersion":"0",
               "routePlan":[{"swapInfo":{"label":"Raydium"}}]
             }
@@ -42,6 +43,7 @@ class JupiterSwapServiceTest {
         assertEquals(10, order.feeBps)
         assertEquals(listOf("Raydium"), order.routeLabels)
         assertEquals(123456L, order.lastValidBlockHeight)
+        assertEquals("2026-12-06T14:00:00Z", order.expireAt)
     }
 
     @Test
@@ -63,11 +65,11 @@ class JupiterSwapServiceTest {
     @Test
     fun parsesOnlyExplicitSuccessfulExecution() {
         val success = parseJupiterSwapExecution(
-            """{"status":"Success","signature":"sig123","inputAmountResult":"100","outputAmountResult":"200"}"""
+            """{"status":"Success","signature":"sig123","inputAmountResult":"100","outputAmountResult":"200","totalInputAmount":"101","totalOutputAmount":"199"}"""
         )
         assertTrue(success.successful)
         assertEquals("sig123", success.signature)
-        assertEquals("200", success.outputAmount)
+        assertEquals("199", success.outputAmount)
 
         val failed = parseJupiterSwapExecution("""{"status":"Failed","error":"slippage"}""")
         assertFalse(failed.successful)
