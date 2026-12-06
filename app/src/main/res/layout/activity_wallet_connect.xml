@@ -32,7 +32,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="اتصال غیرامانی برای نمایش آدرس عمومی و موجودی SOL. این نسخه هیچ سفارش خرید یا فروشی ارسال نمی‌کند."
+        android:text="اتصال غیرامانی Phantom و آماده‌سازی سفارش واقعی. کلید خصوصی و عبارت بازیابی در کیف پول باقی می‌ماند؛ قفل امنیتی پیش از امضا اعمال می‌شود."
         android:textColor="#AAB6C5"
         android:textSize="12sp" />
 
@@ -111,6 +111,16 @@
         android:textSize="11sp"
         android:clickable="true"
         android:focusable="true" />
+
+    <Button
+        android:id="@+id/trade_open_button"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="12dp"
+        android:backgroundTint="#D6AD55"
+        android:text="آماده‌سازی معامله واقعی"
+        android:textColor="#080A0F"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/wallet_config_status"

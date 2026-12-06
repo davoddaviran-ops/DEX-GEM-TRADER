@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080A0F"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <TextView
+            android:id="@+id/trade_back_button"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:text="‹  بازگشت"
+            android:textColor="#D6AD55"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="آماده‌سازی معامله واقعی"
+            android:textColor="#F5F2EA"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Solana Mainnet • خرید توکن با SOL • امضای خارجی Phantom"
+            android:textColor="#AAB6C5"
+            android:textSize="12sp" />
+        <TextView
+            android:id="@+id/trade_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            android:background="#292316"
+            android:text="در انتظار اتصال کیف پول"
+            android:textColor="#F2C66D"
+            android:textSize="12sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="آدرس Mint توکن مقصد"
+            android:textColor="#F5F2EA"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <EditText
+            android:id="@+id/trade_token_mint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#111722"
+            android:hint="Solana token mint address"
+            android:inputType="textVisiblePassword"
+            android:padding="12dp"
+            android:textColor="#F5F2EA"
+            android:textColorHint="#718096"
+            android:textSize="12sp"
+            android:singleLine="true" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="مقدار SOL ورودی"
+            android:textColor="#F5F2EA"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <EditText
+            android:id="@+id/trade_sol_amount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#111722"
+            android:hint="مثلاً 0.01"
+            android:inputType="numberDecimal"
+            android:padding="12dp"
+            android:textColor="#F5F2EA"
+            android:textColorHint="#718096"
+            android:textSize="14sp"
+            android:singleLine="true" />
+        <Button
+            android:id="@+id/trade_get_order_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="#D6AD55"
+            android:text="دریافت سفارش واقعی از Jupiter"
+            android:textColor="#080A0F"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/trade_order_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="12dp"
+            android:background="#111722"
+            android:text="جزئیات سفارش پس از دریافت نمایش داده می‌شود."
+            android:textColor="#F5F2EA"
+            android:textSize="12sp"
+            android:textIsSelectable="true" />
+        <CheckBox
+            android:id="@+id/trade_approval_check"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:buttonTint="#D6AD55"
+            android:enabled="false"
+            android:text="مقدار، آدرس توکن، کارمزد و مسیر معامله را بررسی و تأیید کردم."
+            android:textColor="#AAB6C5"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/trade_sign_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#4B5563"
+            android:enabled="false"
+            android:text="امضا و ارسال از طریق Phantom"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="10dp"
+            android:background="#292316"
+            android:text="قفل ایمنی: GoPlus و RugCheck باید هر دو بررسی کامل و بدون ریسک گزارش کنند؛ امتیاز RugCheck حداکثر ۲۵ و LP قفل‌شده حداقل ۹۰٪ باشد. اثر قیمت حداکثر ۵٪ و کارمزد حداکثر ۱٪ است. هیچ بررسی‌ای بی‌خطری توکن را تضمین نمی‌کند."
+            android:textColor="#F2C66D"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>
