@@ -16,6 +16,7 @@ data class DexPool(
     val sellers1h: Int?,
     val uniqueTraders1h: Int?,
     val priceChange1h: Double?,
+    val priceChange24h: Double?,
     val createdAt: String
 )
 
@@ -125,6 +126,7 @@ class DexPoolParser {
             val liquidity = readNonNegativeNumber(attributes, "reserve_in_usd")
             val volume1h = readNonNegativeNumber(volume, "h1")
             val priceChange = readNumber(change, "h1")
+            val priceChange24h = readNumber(change, "h24")
 
             result.add(
                 DexPool(
@@ -141,6 +143,7 @@ class DexPoolParser {
                     sellers1h = readInteger(transactions, "sellers"),
                     uniqueTraders1h = readInteger(transactions, "unique_traders"),
                     priceChange1h = priceChange,
+                    priceChange24h = priceChange24h,
                     createdAt = attributes.optString("pool_created_at")
                 )
             )
