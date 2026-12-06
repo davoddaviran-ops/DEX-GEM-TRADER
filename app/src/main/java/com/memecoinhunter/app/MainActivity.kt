@@ -59,6 +59,8 @@ import com.memecoinhunter.app.data.DailyReportDay
 import com.memecoinhunter.app.data.MarketDataFreshness
 import com.memecoinhunter.app.data.WatchlistCsvExport
 import com.memecoinhunter.app.data.WatchlistExportEntry
+import com.memecoinhunter.app.data.SelectiveSettingsBackup
+import com.memecoinhunter.app.data.SelectiveSettingsBackupCodec
 import com.memecoinhunter.app.data.isValidSolanaAddress
 import org.json.JSONObject
 import org.json.JSONArray
@@ -2685,9 +2687,10 @@ class MainActivity : AppCompatActivity() {
             commitAllowlistedPreferences(filterPrefs, newFilters) &&
             commitAllowlistedPreferences(alertPrefs, newAlerts)
         if (!success) {
-            val rollbackOk = commitAllowlistedPreferences(watchlistPrefs, oldWatchlist) &&
-                commitAllowlistedPreferences(filterPrefs, oldFilters) &&
-                commitAllowlistedPreferences(alertPrefs, oldAlerts)
+            val rollbackWatchlist = commitAllowlistedPreferences(watchlistPrefs, oldWatchlist)
+            val rollbackFilters = commitAllowlistedPreferences(filterPrefs, oldFilters)
+            val rollbackAlerts = commitAllowlistedPreferences(alertPrefs, oldAlerts)
+            val rollbackOk = rollbackWatchlist && rollbackFilters && rollbackAlerts
             throw IllegalStateException(
                 if (rollbackOk) "Settings restore failed; previous settings were restored"
                 else "Settings restore and rollback failed"
