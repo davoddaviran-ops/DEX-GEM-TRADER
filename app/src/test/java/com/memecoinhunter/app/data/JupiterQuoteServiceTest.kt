@@ -43,7 +43,7 @@ class JupiterQuoteServiceTest {
     @Test
     fun rejectsExecutableTransactionInQuoteResponse() {
         val body = """
-            {"inAmount":"100000000","outAmount":"1","transaction":"base64-tx"}
+            {"inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"100000000","outAmount":"1","transaction":"base64-tx"}
         """.trimIndent()
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -53,7 +53,7 @@ class JupiterQuoteServiceTest {
 
     @Test
     fun rejectsMismatchedInputAmount() {
-        val body = """{"inAmount":"999","outAmount":"100"}"""
+        val body = """{"inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"999","outAmount":"100"}"""
 
         assertThrows(IllegalArgumentException::class.java) {
             parseJupiterQuote(inputMint, outputMint, "100000000", body)
@@ -62,7 +62,7 @@ class JupiterQuoteServiceTest {
 
     @Test
     fun permitsMissingOptionalFeeAndRouteFields() {
-        val body = """{"inAmount":"100000000","outAmount":"1000"}"""
+        val body = """{"inputMint":"$inputMint","outputMint":"$outputMint","inAmount":"100000000","outAmount":"1000"}"""
 
         val quote = parseJupiterQuote(inputMint, outputMint, "100000000", body)
 
